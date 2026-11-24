@@ -23,6 +23,7 @@ public static class PortJobFactory
             new FixEntitiesStep(),
             new RemoveMountedAssetsStep(),
             new MoveMusicStep(),
+            new PackDefaultCubemapStep(),
             new FixMaterialsStep(),
             new PackParticlesStep(),
             new ReviewEntitiesStep(),

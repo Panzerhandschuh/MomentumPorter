@@ -312,7 +312,7 @@ Everything else needs someone in game and is left to the entity review below.
 ## Automatic fixes
 
 After the game profile, `ApplyProfileStep` applies the bhop block fix, and `FixEntitiesStep`, `RemoveMountedAssetsStep`,
-`FixMaterialsStep` and `PackParticlesStep` (`src/MomentumPorter.Core/Fixes/`) apply what Lumper's Entity Review tab and Pakfile Explorer
+`PackDefaultCubemapStep`, `FixMaterialsStep` and `PackParticlesStep` (`src/MomentumPorter.Core/Fixes/`) apply what Lumper's Entity Review tab and Pakfile Explorer
 would otherwise ask for by hand, or what would otherwise go unnoticed, where the answer is the same for every map. GoldSrc maps converted with BSPConvert get the entity fixes too
 (`GoldSrcEntityFixStep`).
 
@@ -342,6 +342,16 @@ would otherwise ask for by hand, or what would otherwise go unnoticed, where the
   removed; one that differs is a deliberate replacement and is kept with a warning. Only installed games are checked
   (found through Steam or the Settings page), the others are logged. `materials/maps/`, `maps/` and
   `resource/overviews/` are the map's own and skipped.
+- **Default cubemap** (`DefaultCubemaps`, in `PackDefaultCubemapStep`): maps compiled without running
+  `buildcubemaps` reflect vbsp's placeholders, a copy of `cubemapdefault` for every `env_cubemap`, made from the
+  skybox or black when the compiler couldn't read it. Source 2013 games show them with their own default cubemap, and
+  Momentum's is much brighter, so water and other reflections came out far shinier (sj_celeriix). On BSP 17-20 maps
+  whose packed `c<x>_<y>_<z>` textures are all still copies of their folder's `cubemapdefault` (or that have none),
+  and where a world material reflects `env_cubemap` or a map cubemap (read from the pak file, then Momentum's search
+  paths, following `patch` includes), the placeholders and `cubemapdefault.vtf` get the Source SDK 2013 default
+  cubemap from Momentum's `mount/hl2_dir.vpk`, also under the map's current name if it was renamed, and their
+  `.hdr.vtf` copies are removed so HDR loads it too. It runs before `FixMaterialsStep`, so the Refract fix no longer
+  sees the placeholders' float cubemaps.
 - **Sky materials** (`SkyMaterials`, in `FixMaterialsStep`): the submission docs' Missing Skyboxes fix. Momentum draws
   the `Sky` shader as `Sky_HDR` whenever HDR is on, which only samples `$hdrbasetexture` or `$hdrcompressedtexture`,
   so a packed `materials/skybox/*.vmt` with `Sky` (or `Sky_HDR_DX9`) and nothing but a `$basetexture` shows the error

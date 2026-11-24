@@ -39,7 +39,8 @@ public static partial class MapParticles
     /// games it mounts (Team Fortress 2, Counter-Strike: Source, CS:GO, Portal 2), as far as they're installed.
     /// </summary>
     /// <param name="momentumContent">Momentum's content folder (<c>&lt;install&gt;/momentum</c>)</param>
-    public static List<SearchPath> OpenSearchPaths(string momentumContent, SteamLocator steam, PorterSettings settings, IPortLog log)
+    /// <param name="checking">What a missing game's files can't be checked for, for the log</param>
+    public static List<SearchPath> OpenSearchPaths(string momentumContent, SteamLocator steam, PorterSettings settings, IPortLog log, string checking = "particle systems")
     {
         string install = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(momentumContent)))!;
         var paths = new List<SearchPath>();
@@ -56,7 +57,7 @@ public static partial class MapParticles
             }
             catch (DirectoryNotFoundException)
             {
-                log.Info($"{game.Name} isn't installed, so its particle systems can't be checked");
+                log.Info($"{game.Name} isn't installed, so its {checking} can't be checked");
             }
         }
 
@@ -67,7 +68,7 @@ public static partial class MapParticles
         if (portal2Vpks.Count > 0)
             paths.Add(new SearchPath(KnownGame.Portal2.Name, new GameContent(KnownGame.Portal2.Name, portal2Vpks.Select(x => (IContentSource)new VpkReader(x)))));
         else
-            log.Info($"{KnownGame.Portal2.Name} isn't installed, so its particle systems can't be checked");
+            log.Info($"{KnownGame.Portal2.Name} isn't installed, so its {checking} can't be checked");
 
         return paths;
     }
