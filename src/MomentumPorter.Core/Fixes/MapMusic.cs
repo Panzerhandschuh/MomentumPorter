@@ -8,6 +8,13 @@ using MomentumPorter.Settings;
 using SharpCompress.Archives;
 using SharpCompress.Archives.Zip;
 
+/// <summary>The volume slider a sound is moved under: Momentum's music or ambient slider.</summary>
+public enum SoundGroup
+{
+    Music,
+    Ambient,
+}
+
 public enum MusicGuess
 {
     /// <summary>Could be music or ambience; someone has to listen.</summary>
@@ -34,6 +41,9 @@ public sealed record PackedSound(string Path, long Size, TimeSpan? Length, IRead
 
     public bool IsReferenced => Uses.Count > 0;
 
+    /// <summary>Already under the ambient volume slider.</summary>
+    public bool IsInAmbientFolder => MapMusic.IsInFolder(Path, SoundGroup.Ambient);
+
     public string LengthText => MapMusic.FormatLength(Length);
 }
 
@@ -51,23 +61,25 @@ public sealed record MapSounds(IReadOnlyList<PackedSound> Sounds, int InMusicFol
 /// <param name="Moved">Pak paths before and after</param>
 /// <param name="Skipped">Sounds left where they were, and why</param>
 /// <param name="References">Entity keys, outputs and packed text files whose paths were rewritten</param>
-public sealed record MusicChanges(IReadOnlyList<(string From, string To)> Moved, IReadOnlyList<string> Removed, IReadOnlyList<string> Skipped, int References);
+public sealed record MusicChanges(IReadOnlyList<(string From, string To, SoundGroup Group)> Moved, IReadOnlyList<string> Removed, IReadOnlyList<string> Skipped, int References);
 
 /// <summary>
-/// Momentum's music volume slider (snd_volume_music) only controls sounds whose path has "music/" in it: the "Music"
-/// rule in scripts/soundmixers.txt, which the engine matches anywhere in the name. The submission docs have porters
-/// move a map's music into sound/music/ in Lumper; this lists the sounds and does the move, rewriting every path the
-/// map plays them by (entities, outputs, soundscapes, soundscripts, VScript).
+/// Momentum's music and ambient volume sliders (snd_volume_music, snd_volume_ambient) only control sounds whose path
+/// has "music/" or "ambient/" in it: rules in scripts/soundmixers.txt, which the engine matches anywhere in the name.
+/// The submission docs have porters move a map's music into sound/music/ in Lumper; this lists the sounds and does the
+/// move, into sound/music/ or sound/ambient/, rewriting every path the map plays them by (entities, outputs,
+/// soundscapes, soundscripts, VScript).
 /// </summary>
 /// <remarks>
 /// A map's files can't tell music apart: long ambient tracks, short music loops and sound effects are packed side by
-/// side and played the same way. So only what someone ticks in the app's Sounds review moves, whose picks come in as
+/// side and played the same way. So only what someone labels in the app's Sounds review moves, whose picks come in as
 /// a <see cref="MapMusicChoice"/>; length only decides which sounds are flagged to listen to.
 /// </remarks>
 public static class MapMusic
 {
     public const string SoundFolder = "sound/";
     public const string MusicFolder = "sound/music/";
+    public const string AmbientFolder = "sound/ambient/";
 
     /// <summary>Sounds this long could be music or ambience.</summary>
     public static readonly TimeSpan MaybeLength = TimeSpan.FromSeconds(30);
@@ -82,20 +94,31 @@ public static class MapMusic
 
     private const long MaxTextFileSize = 4 * 1024 * 1024;
 
-    /// <summary>Whether the engine puts a sound on the music slider, by its pak path.</summary>
-    public static bool IsInMusicFolder(string path)
+    private static readonly Regex MusicSegment = new(@"(?<=^|[/\\])music[/\\]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AmbientSegment = new(@"(?<=^|[/\\])ambient[/\\]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static string Folder(SoundGroup group) => group == SoundGroup.Music ? MusicFolder : AmbientFolder;
+
+    public static bool IsInMusicFolder(string path) => IsInFolder(path, SoundGroup.Music);
+
+    /// <summary>Whether the engine puts a sound on a group's volume slider, by its pak path.</summary>
+    public static bool IsInFolder(string path, SoundGroup group)
     {
         string name = path.Replace('\\', '/');
         if (name.StartsWith(SoundFolder, StringComparison.OrdinalIgnoreCase))
             name = name[SoundFolder.Length..];
-        return name.Contains("music/", StringComparison.OrdinalIgnoreCase);
+        return name.Contains(Folder(group)[SoundFolder.Length..], StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Where a sound goes: sound/badges/x.mp3 to sound/music/badges/x.mp3, as the docs' Lumper steps do.</summary>
-    public static string MusicPath(string path)
+    public static string MovedPath(string path, SoundGroup group) => SoundFolder + MovedName(path.Replace('\\', '/')[SoundFolder.Length..], group);
+
+    // The engine multiplies the sliders of every group named in a sound's path, so the other group's folders are
+    // dropped: sound/ambient/x.mp3 becomes sound/music/x.mp3
+    private static string MovedName(string name, SoundGroup group)
     {
-        string name = path.Replace('\\', '/')[SoundFolder.Length..];
-        return MusicFolder + name;
+        Regex other = group == SoundGroup.Music ? AmbientSegment : MusicSegment;
+        return Folder(group)[SoundFolder.Length..] + other.Replace(name, "");
     }
 
     public static string FormatLength(TimeSpan? length)
@@ -182,28 +205,30 @@ public static class MapMusic
     /// <summary>
     /// What the map moves and removes: what's picked in its Sounds review.
     /// </summary>
-    public static (List<string> Move, List<string> Remove) Decide(MapSounds sounds, MapMusicChoice? choice)
+    public static (List<(string Path, SoundGroup Group)> Move, List<string> Remove) Decide(MapSounds sounds, MapMusicChoice? choice)
     {
-        var move = new List<string>();
+        var move = new List<(string Path, SoundGroup Group)>();
         var remove = new List<string>();
         foreach (PackedSound sound in sounds.Sounds)
         {
             if (choice?.IsRemoved(sound.Path) == true)
                 remove.Add(sound.Path);
             else if (choice?.IsMusic(sound.Path) == true)
-                move.Add(sound.Path);
+                move.Add((sound.Path, SoundGroup.Music));
+            else if (choice?.IsAmbient(sound.Path) == true && !sound.IsInAmbientFolder)
+                move.Add((sound.Path, SoundGroup.Ambient));
         }
 
         return (move, remove);
     }
 
     /// <summary>
-    /// Moves sounds into sound/music/ and removes others (e.g. copyrighted music), rewriting the paths the map plays
-    /// the moved ones by. A sound whose new path is already packed stays where it is.
+    /// Moves sounds into sound/music/ or sound/ambient/ and removes others (e.g. copyrighted music), rewriting the
+    /// paths the map plays the moved ones by. A sound whose new path is already packed stays where it is.
     /// </summary>
-    public static MusicChanges Apply(PortContext context, IReadOnlyCollection<string> move, IReadOnlyCollection<string> remove)
+    public static MusicChanges Apply(PortContext context, IReadOnlyCollection<(string Path, SoundGroup Group)> move, IReadOnlyCollection<string> remove)
     {
-        var moved = new List<(string From, string To)>();
+        var moved = new List<(string From, string To, SoundGroup Group)>();
         var removed = new List<string>();
         var skipped = new List<string>();
         int references = 0;
@@ -221,13 +246,20 @@ public static class MapMusic
                 }
             }
 
-            foreach (string path in move)
+            foreach ((string path, SoundGroup group) in move)
             {
                 if (PortContext.FindEntry(zip, path) is not { } entry)
                     continue;
 
                 string from = entry.Key!.Replace('\\', '/');
-                string to = MusicPath(from);
+                string to = MovedPath(from, group);
+                SoundGroup other = group == SoundGroup.Music ? SoundGroup.Ambient : SoundGroup.Music;
+                if (IsInFolder(to, other))
+                {
+                    skipped.Add($"{from}: {to} would be under the {other.ToString().ToLowerInvariant()} volume slider too");
+                    continue;
+                }
+
                 if (PortContext.FindEntry(zip, to) is not null)
                 {
                     skipped.Add($"{from}: {to} is already packed");
@@ -237,13 +269,13 @@ public static class MapMusic
                 byte[] bytes = PortContext.ReadEntry(entry);
                 zip.RemoveEntry(entry);
                 zip.AddEntry(to, new MemoryStream(bytes), closeStream: true);
-                moved.Add((from, to));
+                moved.Add((from, to, group));
             }
 
             if (moved.Count == 0)
                 return;
 
-            List<Regex> patterns = moved.Select(x => ReferencePattern(x.From[SoundFolder.Length..])).ToList();
+            List<(Regex, SoundGroup)> patterns = moved.Select(x => (ReferencePattern(x.From[SoundFolder.Length..]), x.Group)).ToList();
             foreach (ZipArchiveEntry entry in zip.Entries.Where(x => !x.IsDirectory && x.Key is not null && IsText(x.Key.Replace('\\', '/'))).ToList())
             {
                 if (entry.Size >= MaxTextFileSize)
@@ -376,10 +408,10 @@ public static class MapMusic
         return new Regex($@"(?<![\w.\-/\\])((?:sound[/\\]+)?)({path})(?![\w.\-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    private static string Rewrite(string text, List<Regex> patterns)
+    private static string Rewrite(string text, List<(Regex Pattern, SoundGroup Group)> patterns)
     {
-        foreach (Regex pattern in patterns)
-            text = pattern.Replace(text, x => x.Groups[1].Value + "music/" + x.Groups[2].Value);
+        foreach ((Regex pattern, SoundGroup group) in patterns)
+            text = pattern.Replace(text, x => x.Groups[1].Value + MovedName(x.Groups[2].Value, group));
         return text;
     }
 

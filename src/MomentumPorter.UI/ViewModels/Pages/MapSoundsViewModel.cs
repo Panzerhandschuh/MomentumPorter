@@ -9,12 +9,13 @@ using MomentumPorter.UI.Services;
 using ReactiveUI;
 
 /// <summary>
-/// A packed sound in a map's Sounds review: whether it's music (moved into sound/music/ when the map is ported) or
-/// taken out of the map.
+/// A packed sound in a map's Sounds review: whether it's music or ambience (moved into sound/music/ or sound/ambient/
+/// when the map is ported) or taken out of the map.
 /// </summary>
 public sealed class MapSoundRowViewModel : ReactiveObject
 {
     private bool _isMusic;
+    private bool _isAmbient;
     private bool _isRemoved;
     private bool _isPlaying;
 
@@ -42,14 +43,48 @@ public sealed class MapSoundRowViewModel : ReactiveObject
 
     public string UsesTip => Sound.Uses.Count == 0 ? "Nothing in the map's entities or packed scripts plays it." : string.Join("\n", Sound.Uses);
 
+    /// <summary>Already on the ambient slider: Ambient stays ticked unless it's moved to music or removed.</summary>
+    public bool IsInAmbientFolder => Sound.IsInAmbientFolder;
+
+    public string AmbientTip => IsInAmbientFolder
+        ? "It's in an ambient folder already, so the ambient volume slider controls it"
+        : "Move it into sound/ambient/ when the map is ported, so the ambient volume slider controls it";
+
     public bool IsMusic
     {
         get => _isMusic;
         set
         {
+            if (_isMusic == value)
+                return;
+
             this.RaiseAndSetIfChanged(ref _isMusic, value);
             if (value)
+            {
                 IsRemoved = false;
+                IsAmbient = false;
+            }
+            else
+            {
+                Settle();
+            }
+        }
+    }
+
+    public bool IsAmbient
+    {
+        get => _isAmbient;
+        set
+        {
+            if (_isAmbient == value)
+                return;
+
+            this.RaiseAndSetIfChanged(ref _isAmbient, value);
+            if (value)
+            {
+                IsMusic = false;
+                IsRemoved = false;
+            }
         }
     }
 
@@ -59,10 +94,26 @@ public sealed class MapSoundRowViewModel : ReactiveObject
         get => _isRemoved;
         set
         {
+            if (_isRemoved == value)
+                return;
+
             this.RaiseAndSetIfChanged(ref _isRemoved, value);
             if (value)
+            {
                 IsMusic = false;
+                IsAmbient = false;
+            }
+            else
+            {
+                Settle();
+            }
         }
+    }
+
+    private void Settle()
+    {
+        if (IsInAmbientFolder && !IsMusic && !IsRemoved)
+            IsAmbient = true;
     }
 
     public bool IsPlaying
@@ -75,8 +126,8 @@ public sealed class MapSoundRowViewModel : ReactiveObject
 }
 
 /// <summary>
-/// A map's Sounds review: its packed sounds outside sound/music/ in one list, longest first, each with a preview and a
-/// Music box. Porting the map moves what's ticked. Saving keeps the picks as the map's <see cref="MapMusicChoice"/>,
+/// A map's Sounds review: its packed sounds outside sound/music/ in one list, longest first, each with a preview and
+/// Music and Ambient boxes. Porting the map moves what's ticked. Saving keeps the picks as the map's <see cref="MapMusicChoice"/>,
 /// which the next port applies.
 /// </summary>
 public sealed class MapSoundsViewModel : ReactiveObject
@@ -145,8 +196,8 @@ public sealed class MapSoundsViewModel : ReactiveObject
     public IReadOnlyList<MapSoundRowViewModel> Rows { get; }
 
     public string Intro =>
-        "Momentum's music volume slider only controls sounds in sound/music/. Tick the map's music and the porter moves it there when it ports the map, updating the paths the map plays it by. "
-        + "Nothing is ticked for you: long sounds can be ambience, and short ones can be music loops, so listen to them. "
+        "Momentum's music and ambient volume sliders only control sounds in sound/music/ and sound/ambient/. Label the map's music and ambience and the porter moves them there when it ports the map, updating the paths the map plays them by. "
+        + "Nothing is labelled for you: long sounds can be ambience, and short ones can be music loops, so listen to them. "
         + "The docs also ask for copyrighted music to be removed."
         + (InMusicFolder > 0 ? $" {InMusicFolder} sound{(InMusicFolder == 1 ? " is" : "s are")} already in a music folder." : "");
 
@@ -221,7 +272,7 @@ public sealed class MapSoundsViewModel : ReactiveObject
     /// <summary>Mutes the preview, or puts the volume back to what it was before.</summary>
     public ReactiveCommand<Unit, Unit> MuteCommand { get; }
 
-    /// <summary>The picks to save, with the sounds that might have been music saved as not, so they count as listened to.</summary>
+    /// <summary>The picks to save, with the unlabelled sounds that might have been music saved as not, so they count as listened to.</summary>
     public MapMusicChoice ToChoice()
     {
         var choice = new MapMusicChoice();
@@ -231,6 +282,8 @@ public sealed class MapSoundsViewModel : ReactiveObject
                 choice.Removed.Add(row.Path);
             else if (row.IsMusic)
                 choice.Music.Add(row.Path);
+            else if (row.IsAmbient && !row.IsInAmbientFolder)
+                choice.Ambient.Add(row.Path);
             else if (row.Sound.Guess != MusicGuess.Effect)
                 choice.NotMusic.Add(row.Path);
         }
@@ -268,6 +321,7 @@ public sealed class MapSoundsViewModel : ReactiveObject
         {
             row.IsRemoved = choice?.IsRemoved(row.Path) == true;
             row.IsMusic = !row.IsRemoved && choice?.IsMusic(row.Path) == true;
+            row.IsAmbient = !row.IsRemoved && !row.IsMusic && (row.IsInAmbientFolder || choice?.IsAmbient(row.Path) == true);
         }
     }
 

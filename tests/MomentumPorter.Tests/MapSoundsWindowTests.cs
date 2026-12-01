@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MomentumPorter.Fixes;
+using MomentumPorter.Settings;
 using MomentumPorter.UI.ViewModels.Pages;
 using MomentumPorter.UI.Views.Pages;
 using Xunit;
@@ -109,6 +110,50 @@ public class MapSoundsWindowTests
         await Wait(VolumeCloseWait);
         Assert.False(panel.IsVisible);
 
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SoundsAreLabelledMusicOrAmbient()
+    {
+        var track = new PackedSound("sound/map/track.mp3", 1000, TimeSpan.FromMinutes(3), [], MusicGuess.Maybe, "long");
+        var wind = new PackedSound("sound/map/wind.wav", 1000, TimeSpan.FromMinutes(1), [], MusicGuess.Maybe, "long");
+        var drone = new PackedSound("sound/ambient/drone.wav", 1000, TimeSpan.FromSeconds(40), [], MusicGuess.Maybe, "long");
+        var review = new MapSoundsViewModel("map", new MapSounds([track, wind, drone], 0), null, false, _ => [1], new FakeSoundPreview(), 0.5, new HistoricalScheduler());
+        MapSoundRowViewModel Row(PackedSound sound) => review.Rows.Single(x => x.Sound == sound);
+
+        // A sound in an ambient folder starts as ambient, and goes back to it when it's no longer music
+        Assert.True(Row(drone).IsAmbient);
+        Assert.False(Row(wind).IsAmbient);
+        Row(drone).IsMusic = true;
+        Assert.False(Row(drone).IsAmbient);
+        Row(drone).IsMusic = false;
+        Assert.True(Row(drone).IsAmbient);
+
+        // The labels exclude each other and removing
+        Row(track).IsAmbient = true;
+        Row(track).IsMusic = true;
+        Assert.False(Row(track).IsAmbient);
+        Row(wind).IsAmbient = true;
+        Row(wind).IsRemoved = true;
+        Assert.False(Row(wind).IsAmbient);
+        Row(wind).IsAmbient = true;
+        Assert.False(Row(wind).IsRemoved);
+
+        MapMusicChoice choice = review.ToChoice();
+        Assert.Equal(["sound/map/track.mp3"], choice.Music);
+        Assert.Equal(["sound/map/wind.wav"], choice.Ambient);
+        Assert.Equal(["sound/ambient/drone.wav"], choice.NotMusic);
+
+        // Saved picks come back
+        var reopened = new MapSoundsViewModel("map", new MapSounds([track, wind, drone], 0), choice, false, _ => [1], new FakeSoundPreview(), 0.5, new HistoricalScheduler());
+        Assert.True(reopened.Rows.Single(x => x.Sound == wind).IsAmbient);
+        Assert.True(reopened.Rows.Single(x => x.Sound == track).IsMusic);
+
+        var window = new MapSoundsWindow { DataContext = review };
+        window.Show();
+        Settle();
+        Save(window, "labels");
         window.Close();
     }
 

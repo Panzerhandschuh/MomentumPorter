@@ -42,7 +42,7 @@ public class BspPackTests
     public void FactoryAppendsPackAndInstallSteps()
     {
         (PortJob job, _) = PortJobFactory.CreateSourceMapJob("in.bsp", "out.bsp", new MapPortOptions { Pack = true, Install = true });
-        Assert.Equal(["Load map", "Convert entities", "Fix entities", "Remove mounted assets", "Move music", "Pack default cubemap", "Fix materials", "Pack particle manifest", "Check entities", "Write map", "Pack assets", "Install into Momentum"], job.Steps.Select(x => x.Name));
+        Assert.Equal(["Load map", "Convert entities", "Fix entities", "Remove mounted assets", "Move sounds", "Pack default cubemap", "Fix materials", "Pack particle manifest", "Check entities", "Write map", "Pack assets", "Install into Momentum"], job.Steps.Select(x => x.Name));
 
         (job, _) = PortJobFactory.CreateSourceMapJob("in.bsp", "out.bsp", new MapPortOptions { Pack = false, Install = false });
         Assert.Equal(10, job.Steps.Count);

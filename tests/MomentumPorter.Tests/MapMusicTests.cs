@@ -84,10 +84,10 @@ public class MapMusicTests
         Assert.All(sounds.Sounds, x => Assert.Contains(x.Uses, use => use.StartsWith("soundscape badges.", StringComparison.Ordinal)));
 
         // Length alone moves nothing
-        (List<string> unpicked, List<string> _) = MapMusic.Decide(sounds, choice: null);
+        (List<(string Path, SoundGroup Group)> unpicked, List<string> _) = MapMusic.Decide(sounds, choice: null);
         Assert.Empty(unpicked);
 
-        (List<string> move, List<string> remove) = MapMusic.Decide(sounds, new MapMusicChoice { Music = sounds.Sounds.Select(x => x.Path).ToList() });
+        (List<(string Path, SoundGroup Group)> move, List<string> remove) = MapMusic.Decide(sounds, new MapMusicChoice { Music = sounds.Sounds.Select(x => x.Path).ToList() });
         MusicChanges changes = MapMusic.Apply(context, move, remove);
         Assert.Equal(12, changes.Moved.Count);
         Assert.Empty(changes.Skipped);
@@ -118,12 +118,12 @@ public class MapMusicTests
 
         // Picked in the review: one carol is music, the long song isn't, the ducks go
         var choice = new MapMusicChoice { Music = ["sound/xmas/christmas1.wav"], NotMusic = ["sound/xmas/christmasbestsong.mp3"], Removed = ["sound/ducks.wav"] };
-        (List<string> move, List<string> remove) = MapMusic.Decide(sounds, choice);
-        Assert.Equal(["sound/xmas/christmas1.wav"], move);
+        (List<(string Path, SoundGroup Group)> move, List<string> remove) = MapMusic.Decide(sounds, choice);
+        Assert.Equal([("sound/xmas/christmas1.wav", SoundGroup.Music)], move);
         Assert.Equal(["sound/ducks.wav"], remove);
 
         MusicChanges changes = MapMusic.Apply(context, move, remove);
-        Assert.Equal([("sound/xmas/christmas1.wav", "sound/music/xmas/christmas1.wav")], changes.Moved);
+        Assert.Equal([("sound/xmas/christmas1.wav", "sound/music/xmas/christmas1.wav", SoundGroup.Music)], changes.Moved);
         Assert.True(context.HasPakFile("sound/music/xmas/christmas1.wav"));
         Assert.False(context.HasPakFile("sound/xmas/christmas1.wav"));
         Assert.False(context.HasPakFile("sound/ducks.wav"));
@@ -156,11 +156,49 @@ public class MapMusicTests
 
         Assert.Equal(["ambient_generic, positional, looping", "trigger_multiple \"song\" OnStartTouch", "soundscript scripts/test_sounds.txt"], MapMusic.Scan(context).Find("sound/test/song.mp3")!.Uses);
 
-        MusicChanges changes = MapMusic.Apply(context, ["sound/test/song.mp3"], []);
+        MusicChanges changes = MapMusic.Apply(context, [("sound/test/song.mp3", SoundGroup.Music)], []);
         Assert.Equal(3, changes.References);
         Assert.Equal("*music/test/song.mp3", sound["message"]);
         Assert.Equal("play sound/music/Test/Song.mp3", trigger.connections[0].param);
         Assert.Equal("\"Test.Song\" { \"wave\" \"#music/test\\song.mp3\" } // not test/song.mp3.bak or mytest/song.mp3", context.ReadPakFile("scripts/test_sounds.txt"));
+    }
+
+    [Fact]
+    public void AmbienceMovesIntoSoundAmbientAndNothingEndsUpUnderBothSliders()
+    {
+        if (FindCssMap("surf_christmas") is not { } path)
+            return;
+
+        PortContext context = Open(path);
+        context.EditPakFiles(zip =>
+        {
+            zip.AddEntry("sound/test/wind.wav", new MemoryStream(Wav(22050, 1, 40)), closeStream: true);
+            zip.AddEntry("sound/test/ambient/song.mp3", new MemoryStream(new byte[16]), closeStream: true);
+            zip.AddEntry("sound/ambient/drone.wav", new MemoryStream(Wav(22050, 1, 40)), closeStream: true);
+        });
+
+        var wind = new Entity("ambient_generic");
+        wind["message"] = "test/wind.wav";
+        context.AddEntity(wind);
+        var song = new Entity("ambient_generic");
+        song["message"] = "#test\\ambient\\song.mp3";
+        context.AddEntity(song);
+
+        MapSounds sounds = MapMusic.Scan(context);
+        Assert.True(sounds.Find("sound/ambient/drone.wav")!.IsInAmbientFolder);
+
+        // The drone is on the ambient slider already, so it stays
+        var choice = new MapMusicChoice { Ambient = ["sound/test/wind.wav", "sound/ambient/drone.wav"], Music = ["sound/test/ambient/song.mp3"] };
+        (List<(string Path, SoundGroup Group)> move, List<string> remove) = MapMusic.Decide(sounds, choice);
+        Assert.Equal([("sound/test/ambient/song.mp3", SoundGroup.Music), ("sound/test/wind.wav", SoundGroup.Ambient)], move.OrderBy(x => x.Path, StringComparer.Ordinal));
+
+        MusicChanges changes = MapMusic.Apply(context, move, remove);
+        Assert.Empty(changes.Skipped);
+        Assert.True(context.HasPakFile("sound/ambient/test/wind.wav"));
+        Assert.True(context.HasPakFile("sound/music/test/song.mp3"));
+        Assert.True(context.HasPakFile("sound/ambient/drone.wav"));
+        Assert.Equal("ambient/test/wind.wav", wind["message"]);
+        Assert.Equal("#music/test\\song.mp3", song["message"]);
     }
 
     [Fact]
@@ -172,7 +210,7 @@ public class MapMusicTests
         PortContext context = Open(path);
         context.EditPakFiles(zip => zip.AddEntry("sound/music/xmas/icecap.wav", new MemoryStream(new byte[16]), closeStream: true));
 
-        MusicChanges changes = MapMusic.Apply(context, ["sound/xmas/icecap.wav"], []);
+        MusicChanges changes = MapMusic.Apply(context, [("sound/xmas/icecap.wav", SoundGroup.Music)], []);
         Assert.Empty(changes.Moved);
         Assert.Single(changes.Skipped);
         Assert.True(context.HasPakFile("sound/xmas/icecap.wav"));

@@ -4,26 +4,32 @@ using System.Text.Json;
 
 /// <summary>
 /// What someone decided about a map's packed sounds in its Sounds review, by pak path: which are music (moved into
-/// sound/music/), which aren't (even if long), and which to take out of the map (e.g. copyrighted music).
+/// sound/music/), which are ambience (moved into sound/ambient/), which are neither (even if long), and which to take
+/// out of the map (e.g. copyrighted music).
 /// </summary>
 public sealed class MapMusicChoice
 {
     public List<string> Music { get; set; } = [];
 
+    public List<string> Ambient { get; set; } = [];
+
+    /// <summary>Listened to and left where they are.</summary>
     public List<string> NotMusic { get; set; } = [];
 
     public List<string> Removed { get; set; } = [];
 
     public bool IsMusic(string path) => Contains(Music, path);
 
+    public bool IsAmbient(string path) => Contains(Ambient, path);
+
     public bool IsNotMusic(string path) => Contains(NotMusic, path);
 
     public bool IsRemoved(string path) => Contains(Removed, path);
 
     /// <summary>Whether the review said anything about this sound.</summary>
-    public bool Decided(string path) => IsMusic(path) || IsNotMusic(path) || IsRemoved(path);
+    public bool Decided(string path) => IsMusic(path) || IsAmbient(path) || IsNotMusic(path) || IsRemoved(path);
 
-    public bool IsEmpty => Music.Count == 0 && NotMusic.Count == 0 && Removed.Count == 0;
+    public bool IsEmpty => Music.Count == 0 && Ambient.Count == 0 && NotMusic.Count == 0 && Removed.Count == 0;
 
     private static bool Contains(List<string> paths, string path) => paths.Any(x => x.Equals(path, StringComparison.OrdinalIgnoreCase));
 }

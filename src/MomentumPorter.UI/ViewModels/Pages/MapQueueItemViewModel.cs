@@ -213,7 +213,7 @@ public sealed class MapQueueItemViewModel : QueueItemViewModel
 
     public bool HasSounds => _sounds is { Sounds.Count: > 0 };
 
-    /// <summary>"Sounds: 12 music, 3 other" for the button that opens the map's Sounds review.</summary>
+    /// <summary>"Sounds: 12 music, 2 ambient, 3 other" for the button that opens the map's Sounds review.</summary>
     public string? SoundsSummary
     {
         get => _soundsSummary;
@@ -231,13 +231,17 @@ public sealed class MapQueueItemViewModel : QueueItemViewModel
             return;
         }
 
-        (List<string> move, List<string> remove) = MapMusic.Decide(sounds, choice);
+        (List<(string Path, SoundGroup Group)> move, List<string> remove) = MapMusic.Decide(sounds, choice);
+        int music = move.Count(x => x.Group == SoundGroup.Music);
+        int ambient = move.Count - music;
         int other = sounds.Sounds.Count - move.Count - remove.Count;
         var parts = new List<string>();
-        if (move.Count > 0)
-            parts.Add($"{move.Count} music");
+        if (music > 0)
+            parts.Add($"{music} music");
+        if (ambient > 0)
+            parts.Add($"{ambient} ambient");
         if (other > 0)
-            parts.Add(move.Count == 0 && remove.Count == 0 ? $"{other}, none ticked as music" : $"{other} other");
+            parts.Add(move.Count == 0 && remove.Count == 0 ? $"{other}, none labelled" : $"{other} other");
         if (remove.Count > 0)
             parts.Add($"{remove.Count} removed");
 

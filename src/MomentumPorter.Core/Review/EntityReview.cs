@@ -496,8 +496,8 @@ public sealed class EntityReview
             DocsLinks.FuncButton);
     }
 
-    // Music outside sound/music/ isn't on the music volume slider (Fixes.MapMusic), so what's pending is what the
-    // Sounds review hasn't settled
+    // Music and ambience outside sound/music/ and sound/ambient/ aren't on their volume sliders (Fixes.MapMusic), so
+    // what's pending is what the Sounds review hasn't settled
     private static IEnumerable<ReviewItem> ReviewMusic(PortContext context, MapMusicChoice? choice)
     {
         MapSounds sounds = MapMusic.Scan(context);
@@ -507,12 +507,12 @@ public sealed class EntityReview
         yield return new ReviewItem(
             "Music",
             ReviewSeverity.Review,
-            "sounds that might be music",
+            "sounds that might be music or ambience",
             maybe.Count + sounds.InMusicFolder,
             sounds.InMusicFolder,
-            $"Momentum's music volume slider only controls music in sound/music/; listen to them in the map's Sounds review on the porter's Maps page and tick the music, then port the map again, or move it in Lumper ({files})",
+            $"Momentum's music and ambient volume sliders only control sounds in sound/music/ and sound/ambient/; listen to them in the map's Sounds review on the porter's Maps page and label them, then port the map again, or move them in Lumper ({files})",
             DocsLinks.Sounds,
-            Singular: "sound that might be music");
+            Singular: "sound that might be music or ambience");
 
         int moved = sounds.InMusicFolder;
         yield return new ReviewItem(
