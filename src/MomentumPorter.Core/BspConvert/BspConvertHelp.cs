@@ -16,7 +16,7 @@ public static class BspConvertHelp
     public const string Overwrite ="Replace files that are already in the output folder (BSPConvert's own behaviour). Otherwise the conversion stops before copying anything.";
 
     // Quake 3
-    public const string Subdiv = "Minimum displacement subdivisions [2-4]. Curved patches get more, up to 4, where Quake 3 draws them finer.";
+    public const string Subdiv = "Minimum displacement subdivisions [2-4] of patches converted to displacements. Curved patches get more, up to 4, where Quake 3 draws them finer.";
     public const string NoToolDisps = "Skip converting patches with tool textures to displacements.";
     public const string PatchDisps = "Convert patches to displacements instead of primitive meshes (curved collision, no per-vertex UV/lightmap, not entity-attachable).";
     public const string MinDmg = "Minimum damage for trigger_hurt to respawn player.";

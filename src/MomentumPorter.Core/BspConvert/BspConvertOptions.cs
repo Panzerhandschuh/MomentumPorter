@@ -59,10 +59,6 @@ public sealed class BspConvertOptions
     [PortOption("Overwrite existing files", BspConvertHelp.Overwrite, Group = GeneralGroup, Order = 60, Advanced = true)]
     public bool Overwrite { get; set; } = true;
 
-    // --subdiv
-    [PortOption("Minimum displacement subdivisions", BspConvertHelp.Subdiv, Group = Quake3Group, Order = 0, Min = 2, Max = 4)]
-    public int Subdiv { get; set; } = 2;
-
     // --lavatriggers
     [PortOption("Lava kills/respawns", BspConvertHelp.LavaTriggers, Group = Quake3Group, Order = 10)]
     public bool LavaTriggers { get; set; }
@@ -122,6 +118,10 @@ public sealed class BspConvertOptions
     // --patchdisps
     [PortOption("Patches as displacements", BspConvertHelp.PatchDisps, Group = ExperimentalGroup, Order = 0, Advanced = true)]
     public bool PatchDisplacements { get; set; }
+
+    // --subdiv
+    [PortOption("Minimum displacement subdivisions", BspConvertHelp.Subdiv, Group = ExperimentalGroup, Order = 1, Advanced = true, Min = 2, Max = 4)]
+    public int Subdiv { get; set; } = 2;
 
     // --fogobb
     [PortOption("Volumetric (obb) fog", BspConvertHelp.FogObb, Group = ExperimentalGroup, Order = 10, Advanced = true)]

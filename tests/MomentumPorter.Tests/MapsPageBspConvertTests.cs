@@ -103,7 +103,7 @@ public class MapsPageBspConvertTests
         page.ShowAdvanced = true;
         Assert.Equal([BspConvertOptions.GeneralGroup, BspConvertOptions.Quake3Group, BspConvertOptions.ExperimentalGroup, BspConvertOptions.AnimatedTexturesGroup], Groups());
         Assert.Contains(nameof(BspConvertOptions.Maps), BspConvertFields());
-        Assert.Equal([nameof(BspConvertOptions.PatchDisplacements), nameof(BspConvertOptions.FogObb), nameof(BspConvertOptions.FogMinHeight)], page.BspConvertOptionsForm.Groups.Single(x => x.Name == BspConvertOptions.ExperimentalGroup).Fields.Select(x => x.Name));
+        Assert.Equal([nameof(BspConvertOptions.PatchDisplacements), nameof(BspConvertOptions.Subdiv), nameof(BspConvertOptions.FogObb), nameof(BspConvertOptions.FogMinHeight)], page.BspConvertOptionsForm.Groups.Single(x => x.Name == BspConvertOptions.ExperimentalGroup).Fields.Select(x => x.Name));
         Assert.True(page.OptionsForm.ShowAdvanced);
         page.ShowAdvanced = false;
 
