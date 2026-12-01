@@ -21,7 +21,7 @@ internal sealed partial class CliOptions
     [Option("clampdarkshadows", HelpText = BspConvertHelp.ClampDarkShadows)]
     public bool ClampDarkShadows { get; set; }
 
-    [Option("subdiv", HelpText = "(Default: 3) " + BspConvertHelp.Subdiv)]
+    [Option("subdiv", HelpText = "(Default: 2) " + BspConvertHelp.Subdiv)]
     public int? Subdiv { get; set; }
 
     [Option("notooldisps", HelpText = BspConvertHelp.NoToolDisps)]

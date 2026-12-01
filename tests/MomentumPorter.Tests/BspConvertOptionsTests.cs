@@ -36,7 +36,7 @@ public class BspConvertOptionsTests
         Q3ConverterOptions q3 = converter.q3;
         Assert.False(q3.noToolDisplacements);
         Assert.True(q3.patchesAsPrimitives);
-        Assert.Equal(3, q3.DisplacementPower);
+        Assert.Equal(2, q3.DisplacementPower);
         Assert.False(q3.lavaTriggers);
         Assert.False(q3.useObbFog);
         Assert.Equal(256f, q3.fogMinHeight);
@@ -209,8 +209,8 @@ public class BspConvertOptionsTests
     {
         Assert.Empty(new BspConvertOptions().ToCommandLine());
 
-        var options = new BspConvertOptions { Subdiv = 2, NoPak = true, OffModeEntities = OffModeEntities.CPM, Scale = 1.5f, Maps = "a,b" };
-        Assert.Equal(["--nopak", "--maps", "a,b", "--subdiv", "2", "--offmodeents", "cpm", "--scale", "1.5"], options.ToCommandLine());
+        var options = new BspConvertOptions { Subdiv = 3, NoPak = true, OffModeEntities = OffModeEntities.CPM, Scale = 1.5f, Maps = "a,b" };
+        Assert.Equal(["--nopak", "--maps", "a,b", "--subdiv", "3", "--offmodeents", "cpm", "--scale", "1.5"], options.ToCommandLine());
 
         var brightness = new BspConvertOptions { Quake3Gamma = 1.3f, MapOverBrightBits = 3 };
         Assert.Equal(["--q3gamma", "1.3", "--mapoverbrightbits", "3"], brightness.ToCommandLine());

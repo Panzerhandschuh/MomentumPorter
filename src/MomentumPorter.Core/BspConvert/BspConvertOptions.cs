@@ -60,8 +60,8 @@ public sealed class BspConvertOptions
     public bool Overwrite { get; set; } = true;
 
     // --subdiv
-    [PortOption("Displacement subdivisions", BspConvertHelp.Subdiv, Group = Quake3Group, Order = 0, Min = 2, Max = 4)]
-    public int Subdiv { get; set; } = 3;
+    [PortOption("Minimum displacement subdivisions", BspConvertHelp.Subdiv, Group = Quake3Group, Order = 0, Min = 2, Max = 4)]
+    public int Subdiv { get; set; } = 2;
 
     // --lavatriggers
     [PortOption("Lava kills/respawns", BspConvertHelp.LavaTriggers, Group = Quake3Group, Order = 10)]
