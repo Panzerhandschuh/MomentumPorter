@@ -42,10 +42,9 @@ public static partial class MapParticles
     /// <param name="checking">What a missing game's files can't be checked for, for the log</param>
     public static List<SearchPath> OpenSearchPaths(string momentumContent, SteamLocator steam, PorterSettings settings, IPortLog log, string checking = "particle systems")
     {
-        string install = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(momentumContent)))!;
         var paths = new List<SearchPath>();
         var momentum = new List<IContentSource> { new FolderSource(momentumContent) };
-        foreach (string vpk in MountedVpks(momentumContent, install))
+        foreach (string vpk in SourceGames.MomentumMountedVpks(momentumContent))
             momentum.Add(new VpkReader(vpk));
         paths.Add(new SearchPath("Momentum", new GameContent("Momentum", momentum)));
 
@@ -71,28 +70,6 @@ public static partial class MapParticles
             log.Info($"{KnownGame.Portal2.Name} isn't installed, so its {checking} can't be checked");
 
         return paths;
-    }
-
-    // The game lines of gameinfo.txt's SearchPaths that mount a VPK from the install's mount folder, in order
-    private static IEnumerable<string> MountedVpks(string momentumContent, string install)
-    {
-        string gameInfo = Path.Combine(momentumContent, "gameinfo.txt");
-        var vpks = new List<string>();
-        if (File.Exists(gameInfo))
-        {
-            foreach (string line in File.ReadLines(gameInfo))
-            {
-                Match match = MountedVpkRegex().Match(StripComment(line));
-                if (match.Success)
-                    vpks.Add(Path.Combine(install, match.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar)));
-            }
-        }
-
-        string hl2 = Path.Combine(install, "mount", "hl2_dir.vpk");
-        if (vpks.Count == 0 && File.Exists(hl2))
-            vpks.Add(hl2);
-
-        return vpks.Where(File.Exists);
     }
 
     /// <summary>
@@ -298,9 +275,6 @@ public static partial class MapParticles
             return names;
         }
     }
-
-    [GeneratedRegex("^\\s*game[^\\s]*\\s+\"?(mount/[^\"\\s]+\\.vpk)\"?", RegexOptions.IgnoreCase)]
-    private static partial Regex MountedVpkRegex();
 
     [GeneratedRegex("\"file\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex ManifestFileRegex();

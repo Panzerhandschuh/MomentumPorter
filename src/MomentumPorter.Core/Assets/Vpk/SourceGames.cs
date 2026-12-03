@@ -1,5 +1,6 @@
 namespace MomentumPorter.Assets.Vpk;
 
+using System.Text.RegularExpressions;
 using MomentumPorter.Steam;
 
 public enum ContentEngine
@@ -25,7 +26,7 @@ public sealed record SourceGameInfo(string Id, string Name, ContentEngine Engine
 /// Opens the files of the games weapons and sounds are ported from. For the games Momentum mounts, only what its
 /// gameinfo.txt mounts is opened, so a path found here is a path Momentum can load.
 /// </summary>
-public static class SourceGames
+public static partial class SourceGames
 {
     /// <summary>
     /// The legacy (Source 1) CS:GO app, which is what Momentum mounts (app 4465480, folder "csgo legacy").
@@ -94,11 +95,14 @@ public static class SourceGames
                 }
                 case "hl2":
                 {
-                    // Momentum mounts its own copy of HL2's content (mount/hl2_dir.vpk), not the HL2 install
-                    string? momentumVpk = momentumDirectory is null ? null : Path.Combine(momentumDirectory, "mount", "hl2_dir.vpk");
-                    if (contentDirectory is null && momentumVpk is not null && File.Exists(momentumVpk))
+                    // Momentum mounts its own copy of HL2's content and the episodes' (mount/), not the HL2 install
+                    List<string> momentumVpks = contentDirectory is null && momentumDirectory is not null
+                        ? MomentumMountedVpks(Path.Combine(momentumDirectory, "momentum"))
+                        : [];
+                    if (momentumVpks.Count > 0)
                     {
-                        sources.Add(new VpkReader(momentumVpk));
+                        foreach (string vpk in momentumVpks)
+                            sources.Add(new VpkReader(vpk));
                     }
                     else
                     {
@@ -213,7 +217,7 @@ public static class SourceGames
         }
 
         // Momentum ships HL2's content itself
-        if (game.Id == "hl2" && momentumDirectory is not null && File.Exists(Path.Combine(momentumDirectory, "mount", "hl2_dir.vpk")))
+        if (game.Id == "hl2" && momentumDirectory is not null && MomentumMountedVpks(Path.Combine(momentumDirectory, "momentum")).Count > 0)
             return null;
 
         try
@@ -225,6 +229,34 @@ public static class SourceGames
         {
             return $"{game.Name} wasn't found in your Steam libraries";
         }
+    }
+
+    /// <summary>
+    /// The VPKs Momentum's gameinfo.txt mounts from its install's <c>mount/</c> folder (its copy of HL2 and the
+    /// episodes), in search order, or just <c>mount/hl2_dir.vpk</c> if it mounts none.
+    /// </summary>
+    /// <param name="momentumContent">Momentum's content folder (<c>&lt;install&gt;/momentum</c>)</param>
+    public static List<string> MomentumMountedVpks(string momentumContent)
+    {
+        string install = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(momentumContent)))!;
+        string gameInfo = Path.Combine(momentumContent, "gameinfo.txt");
+        var vpks = new List<string>();
+        if (File.Exists(gameInfo))
+        {
+            foreach (string line in File.ReadLines(gameInfo))
+            {
+                int comment = line.IndexOf("//", StringComparison.Ordinal);
+                Match match = MountedVpkRegex().Match(comment < 0 ? line : line[..comment]);
+                if (match.Success)
+                    vpks.Add(Path.Combine(install, match.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar)));
+            }
+        }
+
+        string hl2 = Path.Combine(install, "mount", "hl2_dir.vpk");
+        if (vpks.Count == 0 && File.Exists(hl2))
+            vpks.Add(hl2);
+
+        return vpks.Where(File.Exists).ToList();
     }
 
     /// <summary>
@@ -280,4 +312,7 @@ public static class SourceGames
         foreach (string pak in Directory.EnumerateFiles(directory, "pak*.pak").OrderByDescending(x => Path.GetFileName(x), StringComparer.OrdinalIgnoreCase))
             sources.Add(new PakSource(pak));
     }
+
+    [GeneratedRegex("^\\s*game[^\\s]*\\s+\"?(mount/[^\"\\s]+\\.vpk)\"?", RegexOptions.IgnoreCase)]
+    private static partial Regex MountedVpkRegex();
 }

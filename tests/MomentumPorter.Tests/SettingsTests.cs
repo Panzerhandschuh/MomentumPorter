@@ -119,6 +119,31 @@ public class SettingsTests
     }
 
     [Fact]
+    public void FindsTheVpksMomentumMounts()
+    {
+        using var temp = new TempFolder();
+        string content = temp.Combine("momentum");
+        Directory.CreateDirectory(content);
+        Directory.CreateDirectory(temp.Combine("mount"));
+        foreach (string vpk in new[] { "hl2_dir.vpk", "ep1_dir.vpk", "ep2_dir.vpk", "tf_placeholder.vpk" })
+            File.WriteAllText(temp.Combine("mount", vpk), "");
+
+        string gameInfo = Path.Combine(content, "gameinfo.txt");
+        File.WriteAllText(gameInfo, """
+            "fallback" "mount/tf_placeholder.vpk"
+            // game mount/ep1_dir.vpk
+            game mount/hl2_dir.vpk
+            game mount/ep2_dir.vpk
+            game mount/ep1_dir.vpk
+            game mount/missing_dir.vpk
+            """);
+        Assert.Equal(["hl2_dir.vpk", "ep2_dir.vpk", "ep1_dir.vpk"], SourceGames.MomentumMountedVpks(content).Select(x => Path.GetFileName(x)));
+
+        File.WriteAllText(gameInfo, "");
+        Assert.Equal(["hl2_dir.vpk"], SourceGames.MomentumMountedVpks(content).Select(x => Path.GetFileName(x)));
+    }
+
+    [Fact]
     public void GoldSrcWadsComeFromTheGameFoldersSet()
     {
         using var temp = new TempFolder();
