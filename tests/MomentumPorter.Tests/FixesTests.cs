@@ -231,7 +231,7 @@ public class FixesTests(ITestOutputHelper output)
             int packed = context.ListPakFiles().Count;
 
             var games = new List<MountedAssets.MountedGame> { new(SourceGames.CounterStrikeSource.Name, css) };
-            int removed = MountedAssets.Remove(context, games);
+            int removed = MountedAssets.Remove(context, games, GameAssetList.Bundled);
 
             Assert.Equal(1, removed);
             Assert.False(context.HasPakFile(stock));

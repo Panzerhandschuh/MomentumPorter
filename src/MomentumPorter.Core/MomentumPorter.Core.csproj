@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\Weapons\weapons.json" LogicalName="MomentumPorter.Assets.Weapons.weapons.json" />
+    <EmbeddedResource Include="Assets\Vpk\game-assets.bin" LogicalName="MomentumPorter.Assets.Vpk.game-assets.bin" />
   </ItemGroup>
 
   <ItemGroup>

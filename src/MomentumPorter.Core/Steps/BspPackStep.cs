@@ -1,5 +1,6 @@
 namespace MomentumPorter.Steps;
 
+using LibBSP;
 using MomentumPorter.Pipeline;
 using MomentumPorter.Porting;
 using MomentumPorter.Settings;
@@ -7,9 +8,9 @@ using MomentumPorter.Steam;
 using MomentumPorter.Tools;
 
 /// <summary>
-/// Packs the assets the ported map uses from its source game into it with the bundled bspPack (<c>-M</c>, and <c>-C</c>
-/// when compressing; the map is written uncompressed for it, see <see cref="MapPortState.PackedAfterWriting"/>), after
-/// pointing it at the map's game (see <see cref="BspPackGames"/>). Only Kreedz Climbing maps are packed
+/// Packs the assets the ported map uses from its source game into it with the bundled bspPack (the map is written
+/// uncompressed for it, see <see cref="MapPortState.PackedAfterWriting"/>), after pointing it at the map's game (see
+/// <see cref="BspPackGames"/>), and leaves out those Momentum mounts. Only Kreedz Climbing maps are packed
 /// (<see cref="IGameProfile.PacksAssets"/>); Momentum mounts the other games. The map is packed in the job's work
 /// folder; if the output lies elsewhere, it is copied in and back. Momentum's and the games' folders come from the
 /// <see cref="PorterSettings"/> in the context.
@@ -51,7 +52,7 @@ public sealed class BspPackStep : IPortStep
 
         long sizeBefore = new FileInfo(target).Length;
         List<int> lumpsBefore = ReadLumpsWithData(target);
-        await tool.PackAsync(target, state.Options.Compress, context.Log, context.Cancellation).ConfigureAwait(false);
+        await tool.PackAsync(target, context.Log, context.Cancellation).ConfigureAwait(false);
 
         if (!File.Exists(target))
             throw new PortStepException($"bspPack finished but {target} is gone");
@@ -61,10 +62,25 @@ public sealed class BspPackStep : IPortStep
         if (lost.Count > 0)
             throw new PortStepException($"bspPack finished but the packed map lost lumps {string.Join(", ", lost)}, so the game couldn't load it; see the log above");
 
+        RemoveMountedAssets(context, state, target);
         context.Log.Info($"Packed {Path.GetFileName(target)}: {sizeBefore / 1024.0 / 1024.0:0.0} MB -> {new FileInfo(target).Length / 1024.0 / 1024.0:0.0} MB");
 
         if (!inWorkDirectory)
             File.Copy(target, output, overwrite: true);
+    }
+
+    /// <summary>Takes out what bspPack packed that Momentum mounts, and compresses the map if that's chosen.</summary>
+    private static void RemoveMountedAssets(PortJobContext context, MapPortState state, string target)
+    {
+        bool compress = state.Options.Compress;
+        var bsp = new BSP(new FileInfo(target));
+        var map = new PortContext(bsp, state.MapName, state.GameDirectory, context.Report) { CompressesOutput = compress };
+        if (RemoveMountedAssetsStep.Remove(context, map) == 0 && !compress)
+            return;
+
+        string written = target + ".partial";
+        new BSPWriter(bsp).WriteBSP(written, compress);
+        File.Move(written, target, overwrite: true);
     }
 
     /// <summary>

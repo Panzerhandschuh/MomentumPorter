@@ -68,7 +68,9 @@ writes, in `%LocalAppData%/MomentumPorter/bspPack`:
   are 2.3 GB and take a few minutes) and again when the VPKs change.
 
 It then writes bspPack's `config.ini`, pointing at the stub, and its `ResourceConfig.ini`, excluding the game's loose
-files that a VPK searched before them shadows (the game never loads them, and Momentum has the VPK's copy):
+files that a VPK searched before them shadows (the game never loads them, and Momentum has the VPK's copy). Half of
+KZ's own files are CS:S's and CS:GO's, so the packed map goes through the mounted assets fix [below](#automatic-fixes)
+again before it's compressed:
 
 | Game | Searches | Excludes loose files shadowed by |
 |---|---|---|
@@ -338,10 +340,13 @@ would otherwise ask for by hand, or what would otherwise go unnoticed, where the
   review checklist say ports from those games need it, so profiles whose `GravityPersists` is true (all but GOKZ) set
   it on triggers that don't say either way and tag them `_ported_by_tools`.
 - **Mounted assets** (`MountedAssets`): Lumper's Remove Game Assets job. A packed file that Counter-Strike: Source,
-  CS:GO, Team Fortress 2, Portal 2 or Half-Life 2 (Momentum's own copy) has at the same path with the same bytes is
-  removed; one that differs is a deliberate replacement and is kept with a warning. Only installed games are checked
-  (found through Steam or the Settings page), the others are logged. `materials/maps/`, `maps/` and
-  `resource/overviews/` are the map's own and skipped.
+  CS:GO, Team Fortress 2, Portal 2 or Half-Life 2 ships at the same path with the same bytes is removed; one that
+  differs is a deliberate replacement and is kept with a warning. The games' files are known by hash from a list that
+  comes with the porter (`GameAssetList`), so the games don't have to be installed, and HL2's match although Momentum's
+  own copy of HL2 was rewritten. Installed games' VPKs are compared too, for what the list lacks (HL2's and TF2's
+  sounds, `materials/tools`). Textures packed under another name are removed as well once the map's materials name the
+  original, or kept with a warning when something else uses them. `materials/maps/`, `maps/` and `resource/overviews/`
+  are the map's own and skipped. `tools/build-game-assets.cs` rebuilds the list from Lumper's `AssetManifest.rsv`.
 - **Default cubemap** (`DefaultCubemaps`, in `PackDefaultCubemapStep`): maps compiled without running
   `buildcubemaps` reflect vbsp's placeholders, a copy of `cubemapdefault` for every `env_cubemap`, made from the
   skybox or black when the compiler couldn't read it. Source 2013 games show them with their own default cubemap, and
