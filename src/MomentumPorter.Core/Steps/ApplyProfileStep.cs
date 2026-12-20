@@ -49,7 +49,7 @@ public sealed class ApplyProfileStep : IPortStep
         if (state.GameDirectory is null && profile.Name == "kzmod")
             state.GameDirectory = settings.ResolveKreedzClimbingContentDirectory(steam);
 
-        var portContext = new PortContext(bsp, state.MapName, state.GameDirectory, context.Report) { ConvertZones = state.Options.ConvertZones };
+        var portContext = new PortContext(bsp, state.MapName, state.GameDirectory, context.Report) { ConvertZones = state.Options.ConvertZones, CompressesOutput = state.Options.Compress };
         GameContent? gameContent = OpenGameContent(profile, state, settings, steam, context.Log);
         try
         {

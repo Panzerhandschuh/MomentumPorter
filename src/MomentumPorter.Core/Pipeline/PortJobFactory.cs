@@ -25,6 +25,7 @@ public static class PortJobFactory
             new MoveMusicStep(),
             new PackDefaultCubemapStep(),
             new FixMaterialsStep(),
+            new BrightenEnvmapsStep(),
             new PackParticlesStep(),
             new ReviewEntitiesStep(),
             new WriteBspStep(),

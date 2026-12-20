@@ -43,6 +43,11 @@ public sealed class PortContext(BSP bsp, string mapName, string? gameDirectory, 
     public bool ConvertZones { get; init; } = true;
 
     /// <summary>
+    /// The output is compressed after the port, so edits to the packed files don't need to keep them compressed.
+    /// </summary>
+    public bool CompressesOutput { get; init; }
+
+    /// <summary>
     /// Files the conversion produced besides the BSP (e.g. a zone file), written next to the output BSP.
     /// </summary>
     public List<ExtraOutput> ExtraOutputs { get; } = [];
@@ -143,14 +148,13 @@ public sealed class PortContext(BSP bsp, string mapName, string? gameDirectory, 
 
     /// <summary>
     /// Changes the map's packed files in one go (see <see cref="FindEntry"/>, <see cref="ReadEntry"/>). Read an entry's
-    /// bytes before removing it. The files stay compressed the way they were; the writer re-zips them if the output
-    /// is compressed.
+    /// bytes before removing it. The files stay compressed the way they were, unless <see cref="CompressesOutput"/>.
     /// </summary>
     public void EditPakFiles(Action<ZipArchive> edit)
     {
         PakFile pak = Bsp.PakFile ?? throw new InvalidDataException("BSP has no pak file lump");
         using ZipArchive zip = pak.Data.Length > 0 ? (ZipArchive)ZipArchive.OpenArchive(new MemoryStream(pak.Data)) : (ZipArchive)ZipArchive.CreateArchive();
-        bool compress = zip.Entries.Any(x => x.CompressionType == SharpCompress.Common.CompressionType.LZMA);
+        bool compress = !CompressesOutput && zip.Entries.Any(x => x.CompressionType == SharpCompress.Common.CompressionType.LZMA);
 
         edit(zip);
         pak.SetZipArchive(zip, compress);
