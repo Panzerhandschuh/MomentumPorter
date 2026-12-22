@@ -135,15 +135,40 @@ public sealed class PortContext(BSP bsp, string mapName, string? gameDirectory, 
     /// <summary>
     /// Packs a text file into the map, replacing any packed file with the same path.
     /// </summary>
-    public void WritePakFile(string path, string text)
+    public void WritePakFile(string path, string text) => WritePakFiles([(path, Entity.TextEncoding.GetBytes(text))]);
+
+    /// <summary>
+    /// Packs files into the map in one go, replacing any packed files with the same paths.
+    /// </summary>
+    public void WritePakFiles(IEnumerable<(string Path, byte[] Data)> files)
     {
         EditPakFiles(zip =>
         {
-            if (FindEntry(zip, path) is { } existing)
-                zip.RemoveEntry(existing);
+            foreach ((string path, byte[] data) in files)
+            {
+                if (FindEntry(zip, path) is { } existing)
+                    zip.RemoveEntry(existing);
 
-            zip.AddEntry(path, new MemoryStream(Entity.TextEncoding.GetBytes(text)), closeStream: true);
+                zip.AddEntry(path, new MemoryStream(data), closeStream: true);
+            }
         });
+    }
+
+    /// <summary>
+    /// Reads the packed files whose path, with forward slashes, matches.
+    /// </summary>
+    public List<(string Path, byte[] Data)> ReadPakFiles(Func<string, bool> matches)
+    {
+        if (Bsp.PakFile is not { Data.Length: > 0 } pak)
+            return [];
+
+        using ZipArchive zip = (ZipArchive)ZipArchive.OpenArchive(new MemoryStream(pak.Data));
+        return zip.Entries
+            .Where(x => !x.IsDirectory && x.Key is not null)
+            .Select(x => (Path: x.Key!.Replace('\\', '/'), Entry: x))
+            .Where(x => matches(x.Path))
+            .Select(x => (x.Path, ReadEntry(x.Entry)))
+            .ToList();
     }
 
     /// <summary>

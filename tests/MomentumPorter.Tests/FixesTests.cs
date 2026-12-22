@@ -3,6 +3,7 @@ namespace MomentumPorter.Tests;
 using BSPConvert.Lib.GoldSrc;
 using LibBSP;
 using MomentumPorter.Assets.Vpk;
+using MomentumPorter.Assets.Weapons;
 using MomentumPorter.Fixes;
 using MomentumPorter.Games.CounterStrikeSource;
 using MomentumPorter.Games.Gokz;
@@ -312,6 +313,101 @@ public class FixesTests(ITestOutputHelper output)
         Assert.Contains("[0.8076 0.8076 0.8076]", context.ReadPakFile("materials/surreal/fakewater2.vmt"));
         Assert.Contains("[0.2836 0.2836 0.2836]", context.ReadPakFile("materials/models/surreal/blobgroup/surreal/fakewater2.vmt"));
         Assert.Equal(0, RefractEnvmaps.Apply(context));
+    }
+
+    [Fact]
+    public void TextureResourceCountsAreLimitedToTheHeader()
+    {
+        static byte[] Header(int minorVersion, int headerSize, int resources)
+        {
+            var header = new byte[80];
+            "VTF\0"u8.CopyTo(header);
+            BitConverter.TryWriteBytes(header.AsSpan(4), 7);
+            BitConverter.TryWriteBytes(header.AsSpan(8), minorVersion);
+            BitConverter.TryWriteBytes(header.AsSpan(12), headerSize);
+            BitConverter.TryWriteBytes(header.AsSpan(68), resources);
+            return header;
+        }
+
+        Assert.Equal(2, TextureHeaders.FindResourceCount(Header(4, 96, 3)));
+        Assert.Equal(1, TextureHeaders.FindResourceCount(Header(3, 88, -1)));
+        Assert.Null(TextureHeaders.FindResourceCount(Header(4, 96, 2)));
+        Assert.Null(TextureHeaders.FindResourceCount(Header(5, 104, 2)));
+
+        // Before 7.3 those bytes are padding; without room for a single resource there's no image to keep
+        Assert.Null(TextureHeaders.FindResourceCount(Header(2, 80, 3)));
+        Assert.Null(TextureHeaders.FindResourceCount(Header(4, 80, 3)));
+        Assert.Null(TextureHeaders.FindResourceCount("VTF\0"u8));
+        Assert.Null(TextureHeaders.FindResourceCount(new byte[80]));
+    }
+
+    [Fact]
+    public void SelfIlluminationIsTintedWithColor2()
+    {
+        string? fixedVmt = SelfIllumTint.Fix("\"vertexlitgeneric\" { \"$color2\" \"{115 150 250}\" \"$selfillum\" \"1\" }");
+        Assert.Contains("\"$selfillumtint\"\t\"[0.1734 0.3112 0.9574]\"", fixedVmt);
+        Assert.Contains("\"$color2\"\t\"{115 150 250}\"", fixedVmt);
+        Assert.Null(SelfIllumTint.Fix(fixedVmt!));
+
+        // The material's own tint is kept, and $color2 above 1 is linear
+        fixedVmt = SelfIllumTint.Fix("VertexLitGeneric { $selfillum 1 $selfillumtint \"[2 2 1]\" $color2 \"[3 1 0]\" }");
+        Assert.Contains("\"$selfillumtint\"\t\"[6 2 0]\"", fixedVmt);
+
+        Assert.Null(SelfIllumTint.Fix("VertexLitGeneric { $selfillum 0 $color2 \"[1 0 0]\" }"));
+        Assert.Null(SelfIllumTint.Fix("VertexLitGeneric { $selfillum 1 $color2 \"[1 1 1]\" }"));
+        Assert.Null(SelfIllumTint.Fix("VertexLitGeneric { $selfillum 1 }"));
+        Assert.Null(SelfIllumTint.Fix("UnlitGeneric { $selfillum 1 $color2 \"[1 0 0]\" }"));
+        Assert.Null(SelfIllumTint.Fix("VertexLitGeneric { $selfillum 1 $blendtintbybasealpha 1 $color2 \"[1 0 0]\" }"));
+        Assert.Null(SelfIllumTint.Fix("VertexLitGeneric { $selfillum 1 $color2 \"[1 0 0]\" Proxies { Sine { resultVar $selfillumtint } } }"));
+    }
+
+    [Fact]
+    public void WaterReflectsTheSky()
+    {
+        const string water = "Water { $reflecttexture _rt_WaterReflection }";
+        string? fixedVmt = WaterReflections.Fix(water, _ => null);
+        Assert.Contains("\"$reflect2dskybox\"\t\"1\"", fixedVmt);
+        Assert.Null(WaterReflections.Fix(fixedVmt!, _ => null));
+
+        const string patch = "patch { include \"materials\\water.vmt\" replace { $envmap a } }";
+        string? fixedPatch = WaterReflections.Fix(patch, x => x == "materials/water.vmt" ? water : null);
+        KeyValuesNode material = KeyValuesNode.Parse(fixedPatch!);
+        Assert.Equal("1", material.Find("insert")!.GetString("$reflect2dskybox"));
+        Assert.Equal("a", material.Find("replace")!.GetString("$envmap"));
+        Assert.Null(WaterReflections.Fix(fixedPatch!, _ => water));
+
+        // The game's own materials aren't packed
+        Assert.NotNull(WaterReflections.Fix(patch, _ => null));
+
+        Assert.Null(WaterReflections.Fix("Water { $refracttexture _rt_WaterRefraction }", _ => null));
+        Assert.Null(WaterReflections.Fix(patch, _ => "Water { $reflecttexture _rt_WaterReflection $reflect2dskybox 0 }"));
+    }
+
+    [Fact]
+    public void SurfSummitsLeavesAndCrystalsDrawLikeCss()
+    {
+        if (FindCssMap("surf_summit") is not { } path)
+            return;
+
+        var context = new PortContext(new BSP(new FileInfo(path)), "surf_summit", null);
+        const string leaves = "materials/models/foliage/leaves01_orange.vtf";
+        byte[] original = context.ReadPakFileBytes(leaves)!;
+        int packed = context.ListPakFiles().Count;
+
+        Assert.Equal(1, TextureHeaders.Apply(context));
+        byte[] repaired = context.ReadPakFileBytes(leaves)!;
+        Assert.Equal(2, BitConverter.ToInt32(repaired, 68));
+        Assert.Equal(original.AsSpan(72), repaired.AsSpan(72));
+        Assert.Equal(0, TextureHeaders.Apply(context));
+
+        Assert.Equal(6, SelfIllumTint.Apply(context));
+        Assert.Contains("[0.1734 0.3112 0.9574]", context.ReadPakFile("materials/propper/surf_summit/alpine_crystal_08_azure.vmt"));
+        Assert.Equal(0, SelfIllumTint.Apply(context));
+
+        Assert.Equal(3, WaterReflections.Apply(context));
+        Assert.Contains("$reflect2dskybox", context.ReadPakFile("materials/maps/surf_summit/surf_summit/water_summit_-12128_-6944_13088.vmt"));
+        Assert.Equal(0, WaterReflections.Apply(context));
+        Assert.Equal(packed, context.ListPakFiles().Count);
     }
 
     [Fact]

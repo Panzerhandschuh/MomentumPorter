@@ -6,8 +6,10 @@ using MomentumPorter.Porting;
 
 /// <summary>
 /// The packed material fixes the submission docs' Rare Issues ask for in Lumper's Pakfile Explorer, where the answer is
-/// the same for every map: sky materials Momentum would draw as the error texture (<see cref="SkyMaterials"/>), and
-/// Refract reflections Source 2013 showed 16 times dimmer (<see cref="RefractEnvmaps"/>).
+/// the same for every map: sky materials Momentum would draw as the error texture (<see cref="SkyMaterials"/>),
+/// Refract reflections Source 2013 showed 16 times dimmer (<see cref="RefractEnvmaps"/>), textures with a broken
+/// header (<see cref="TextureHeaders"/>), self-illuminated models that lost their tint (<see cref="SelfIllumTint"/>) and
+/// water that doesn't reflect the sky (<see cref="WaterReflections"/>).
 /// </summary>
 public sealed class FixMaterialsStep : IPortStep
 {
@@ -27,6 +29,18 @@ public sealed class FixMaterialsStep : IPortStep
         int refracts = RefractEnvmaps.Apply(portContext);
         if (refracts > 0)
             context.Log.Info($"Divided the envmap tint of {refracts} Refract material{(refracts == 1 ? "" : "s")} by 16, since Source 2013's integer HDR showed their reflections that much dimmer");
+
+        int textures = TextureHeaders.Apply(portContext);
+        if (textures > 0)
+            context.Log.Info($"Repaired the header of {textures} texture{(textures == 1 ? "" : "s")} that Momentum would show as the error texture");
+
+        int tints = SelfIllumTint.Apply(portContext);
+        if (tints > 0)
+            context.Log.Info($"Tinted the glow of {tints} self-illuminated material{(tints == 1 ? "" : "s")} with $color2, as Source 2013 does");
+
+        int waters = WaterReflections.Apply(portContext);
+        if (waters > 0)
+            context.Log.Info($"Made {waters} water material{(waters == 1 ? "" : "s")} reflect the sky, as Source 2013 always does");
 
         return Task.CompletedTask;
     }

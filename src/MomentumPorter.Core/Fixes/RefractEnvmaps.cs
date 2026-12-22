@@ -167,7 +167,7 @@ public static partial class RefractEnvmaps
         FindLeaves(block, key).Select(x => x.Value!).Where(x => x.Length > 0);
 
     // "[r g b]" holds floats, "{r g b}" holds 0-255 integers, and a single number sets all three
-    private static float[] ParseColor(string text)
+    internal static float[] ParseColor(string text)
     {
         string trimmed = text.Trim();
         bool bytes = trimmed.StartsWith('{');

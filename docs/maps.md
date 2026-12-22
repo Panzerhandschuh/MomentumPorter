@@ -361,6 +361,17 @@ would otherwise ask for by hand, or what would otherwise go unnoticed, where the
   the `Sky` shader as `Sky_HDR` whenever HDR is on, which only samples `$hdrbasetexture` or `$hdrcompressedtexture`,
   so a packed `materials/skybox/*.vmt` with `Sky` (or `Sky_HDR_DX9`) and nothing but a `$basetexture` shows the error
   texture (surf_vale2). Those switch to `Sky_SDR`, which draws `$basetexture`; the rest of the file is kept as written.
+- **Texture headers** (`TextureHeaders`, in `FixMaterialsStep`): some tools write VTFs that claim more resources than
+  their header has room for. CS:S loads them, Momentum shows the error texture (surf_summit's orange leaves). The
+  count in packed textures is lowered to what the header holds.
+- **Self-illumination tint** (`SelfIllumTint`, in `FixMaterialsStep`): `VertexLitGeneric` tints the self-illuminated
+  part of a model with `$color2` in Source 2013 but not in Momentum, so coloured glowing models come out white
+  (surf_summit's crystals). On BSP 17-20 maps, `$color2` is multiplied into `$selfillumtint`. Materials whose proxies
+  animate either one, or that use `$blendtintbybasealpha`, are left alone.
+- **Water reflections** (`WaterReflections`, in `FixMaterialsStep`): Source 2013 always reflects the 2D skybox in
+  water, Momentum only with `$reflect2dskybox`, so shallow water can disappear (surf_summit's river). On BSP 17-20 maps
+  the packed materials of the map's water volumes get the key, unless they set it themselves. Water that uses a game
+  material without a packed patch can't be changed this way.
 - **8-bit cubemaps** (`LdrEnvmaps`, in `BrightenEnvmapsStep`): Source 2013 and CS:GO multiply cubemap samples by 16 in
   HDR, including those of custom 8-bit cubemaps without a `.hdr.vtf`; Momentum doesn't, so their reflections come out
   16 times dimmer (surf_starlight's snow loses its glints). On maps with HDR lighting, every 8-bit cubemap that a
