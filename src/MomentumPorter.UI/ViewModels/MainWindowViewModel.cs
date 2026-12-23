@@ -9,8 +9,6 @@ using ReactiveUI;
 
 public sealed class MainWindowViewModel : ViewModel
 {
-    private const string ComingInGameUpdate = "This will be enabled in a future Momentum Mod update. Only map porting is supported for now.";
-
     private PageViewModel _selectedPage;
     private string? _statusMessage;
     private bool _isDragOver;
@@ -20,10 +18,8 @@ public sealed class MainWindowViewModel : ViewModel
         Maps = new MapsPageViewModel(settings, dialogs, runner, post);
         Settings = new SettingsPageViewModel(settings, dialogs, post);
         // Its own runner, so building a sound pack doesn't wait for the map queue
-        // Only map porting is supported in this release; the other pages need a future Momentum update
-        PlayerSounds = new PlayerSoundsPageViewModel(settings, new JobRunnerService(post), post)
-            { DisabledReason = ComingInGameUpdate };
-        Weapons = new WeaponsPageViewModel(settings, new JobRunnerService(post), post) { DisabledReason = ComingInGameUpdate };
+        PlayerSounds = new PlayerSoundsPageViewModel(settings, new JobRunnerService(post), post);
+        Weapons = new WeaponsPageViewModel(settings, new JobRunnerService(post), post);
         Pages =
         [
             Maps,
@@ -31,7 +27,7 @@ public sealed class MainWindowViewModel : ViewModel
             PlayerSounds,
             new PlaceholderPageViewModel("Player Models", MaterialIconKind.HumanHandsdown,
                 "Player models for ghosts, replays and third person are coming in a later phase.")
-                { DisabledReason = ComingInGameUpdate },
+                { DisabledReason = "Player model porting is coming in a future update." },
             Settings,
         ];
         _selectedPage = Maps;
