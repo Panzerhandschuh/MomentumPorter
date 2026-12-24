@@ -4,18 +4,16 @@ using System.Globalization;
 using MomentumPorter.Assets.Vpk;
 
 /// <summary>
-/// The entry a weapon should play for a sound, or why it can't.
+/// What a weapon should play for a sound, or why it can't.
 /// </summary>
-/// <param name="Entry">Soundscript entry to put in the weapon script's Overrides, or null if none works</param>
-/// <param name="Added">The pack defines the entry (copied from the source game, or made from waves)</param>
-public sealed record ResolvedSound(string? Entry, bool Added, string? Problem = null);
+/// <param name="Entry">The new definition of the weapon's entry, or null when there's none or Momentum's already is it</param>
+public sealed record ResolvedSound(KeyValuesNode? Entry, string? Problem = null);
 
 /// <summary>
-/// Works out which soundscript entries a ported weapon can play in Momentum, and which the pack has to define.
-/// Momentum only loads the soundscripts in its manifest, and a name defined twice keeps its first definition, so
-/// an entry of the source game can be missing (CS:GO, or HL2/TF2 entries Momentum didn't copy) or hidden by a
-/// Momentum entry of the same name (Momentum's <c>Weapon_Pistol.Single</c> hides HL2's and TF2's). Missing entries
-/// are copied under their own name, hidden ones under <c>Porter_&lt;game&gt;.&lt;name&gt;</c>.
+/// Works out how the pack redefines Momentum's soundscript entries for a ported weapon, and which entries of the
+/// source game its animations need. Momentum only loads the soundscripts in its manifest, and a name defined twice
+/// keeps its first definition, so an entry of the source game can be missing (CS:GO, or HL2/TF2 entries Momentum didn't
+/// copy) or hidden by a Momentum entry of the same name (Momentum's <c>Weapon_Pistol.Single</c> hides HL2's and TF2's).
 /// </summary>
 public sealed class WeaponSoundResolver
 {
@@ -33,6 +31,7 @@ public sealed class WeaponSoundResolver
     private readonly CatalogGame _game;
     private readonly Func<string, bool> _soundFileExists;
     private readonly Dictionary<string, KeyValuesNode> _added = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _played = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="momentum">What Momentum loads (<see cref="SoundscriptLibrary.LoadMomentum"/>)</param>
     /// <param name="sourceGame">The source game's own soundscripts</param>
@@ -45,42 +44,25 @@ public sealed class WeaponSoundResolver
         _soundFileExists = soundFileExists;
     }
 
-    /// <summary>The entries the pack has to define, in the order they were added.</summary>
+    /// <summary>The source game's entries the pack has to define, in the order they were added.</summary>
     public IReadOnlyCollection<KeyValuesNode> AddedEntries => _added.Values;
 
-    public string RenamedEntry(string name) => $"Porter_{_game.Id}.{name}";
-
     /// <summary>
-    /// The entry to play for one of the source game's soundscript entries. An empty name means silence.
+    /// Defines a Momentum entry as one of the source game's.
     /// </summary>
-    public ResolvedSound Resolve(string name)
+    /// <param name="name">The source game's entry</param>
+    /// <param name="slotEntry">The entry Momentum plays, which gets the sound</param>
+    public ResolvedSound Resolve(string name, string slotEntry)
     {
-        if (name.Length == 0)
-            return new ResolvedSound("", false);
-
-        if (_added.ContainsKey(name))
-            return new ResolvedSound(name, true);
-
+        _played.Add(name);
         SoundEntry? loaded = _momentum.Find(name);
         SoundEntry? original = _sourceGame.Find(name);
-
         if (loaded is not null && (original is null || IsGamesOwn(loaded) || SameWaves(loaded, original)))
-            return new ResolvedSound(name, false);
+            return new ResolvedSound(name.Equals(slotEntry, StringComparison.OrdinalIgnoreCase) ? null : loaded.Node.Clone(slotEntry));
 
-        if (original is null)
-            return new ResolvedSound(null, false, $"no soundscript entry {name} in {_game.Name}'s soundscripts or Momentum's");
-
-        string newName = loaded is null ? name : RenamedEntry(name);
-        if (_added.ContainsKey(newName))
-            return new ResolvedSound(newName, true);
-
-        KeyValuesNode copy = Copy(original.Node, newName);
-        string? missing = SoundscriptLibrary.GetWaves(copy).Select(ContentPath.SoundFile).FirstOrDefault(x => !_soundFileExists(x));
-        if (missing is not null)
-            return new ResolvedSound(null, false, $"{name} plays {missing}, which isn't in {_game.Name}'s files");
-
-        _added[newName] = copy;
-        return new ResolvedSound(newName, true);
+        return original is null
+            ? new ResolvedSound(null, $"no soundscript entry {name} in {_game.Name}'s soundscripts or Momentum's")
+            : CopyPlayable(original, slotEntry);
     }
 
     /// <summary>
@@ -96,24 +78,31 @@ public sealed class WeaponSoundResolver
             SoundEntry? loaded = _momentum.Find(entry.Name);
             if (loaded is not null)
             {
-                // Entries the weapon plays itself (its shot) are renamed through Overrides already
-                if (!IsGamesOwn(loaded) && !SameWaves(loaded, entry) && !_added.ContainsKey(RenamedEntry(entry.Name)))
+                // Entries the weapon plays itself (its shot) go in Momentum's own entries
+                if (!IsGamesOwn(loaded) && !SameWaves(loaded, entry) && !_played.Contains(entry.Name))
                     hidden.Add(entry.Name);
-
-                continue;
             }
-
-            Resolve(entry.Name);
+            else if (CopyPlayable(entry, entry.Name).Entry is { } copy)
+            {
+                _added[entry.Name] = copy;
+            }
         }
 
         return hidden;
     }
 
+    private ResolvedSound CopyPlayable(SoundEntry original, string name)
+    {
+        KeyValuesNode copy = Copy(original.Node, name);
+        string? missing = SoundscriptLibrary.GetWaves(copy).Select(ContentPath.SoundFile).FirstOrDefault(x => !_soundFileExists(x));
+        return missing is null ? new ResolvedSound(copy) : new ResolvedSound(null, $"{original.Name} plays {missing}, which isn't in {_game.Name}'s files");
+    }
+
     /// <summary>
-    /// Defines an entry that plays one of the waves (game paths under sound/, already in the pack) at random.
+    /// Makes an entry that plays one of the waves (game paths under sound/, already in the pack) at random.
     /// </summary>
     /// <param name="role">The weapon sound it's for (single_shot, explosion, ...), which picks the channel and level</param>
-    public string AddWaves(string name, string role, IReadOnlyList<string> waves)
+    public KeyValuesNode FromWaves(string name, string role, IReadOnlyList<string> waves)
     {
         bool quake3Explosion = role == "explosion" && SourceGames.Find(_game.Id)?.Engine == ContentEngine.Quake3;
         var entry = new KeyValuesNode(name);
@@ -152,8 +141,7 @@ public sealed class WeaponSoundResolver
         if (quake3Explosion)
             SkipStartAtLimit(entry, Quake3MaxExplosions);
 
-        _added[name] = entry;
-        return name;
+        return entry;
     }
 
     /// <summary>

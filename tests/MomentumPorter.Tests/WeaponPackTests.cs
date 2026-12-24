@@ -161,11 +161,10 @@ public class WeaponPackTests
             Assert.True(File.Exists(Path.Combine(pack, "models", "porter", "css", "w_rif_ak47.mdl")));
             Assert.Equal(0, script.AttachToHands);
             Assert.False(script.BuiltRightHanded);
-            Assert.Equal("Weapon_AK47.Single", script.SoundOverrides["Weapon_SMG1.Single"]);
+            Assert.Empty(script.SoundOverrides);
             Assert.Equal("#MOM_Weapon_Machinegun", script.Root.GetString("printname"));
 
-            // The machine gun's shot is played from the player, where Overrides don't apply, so the pack's soundscript
-            // redefines Weapon_SMG1.Single as CS:S's AK shot (CS:S's entries are otherwise all in Momentum's copy)
+            // The pack's soundscript redefines Weapon_SMG1.Single as CS:S's AK shot
             KeyValuesNode entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
             Assert.Single(entries.FindAll("Weapon_SMG1.Single"));
             Assert.Contains("ak47", entries.Find("Weapon_SMG1.Single")!.Write(), StringComparison.OrdinalIgnoreCase);
@@ -212,7 +211,7 @@ public class WeaponPackTests
     }
 
     [Fact]
-    public async Task BuildsCssScoutPackWithRenamedShot()
+    public async Task BuildsCssScoutPackWithItsOwnShot()
     {
         if (!CanBuild("css"))
             return;
@@ -221,14 +220,12 @@ public class WeaponPackTests
         try
         {
             Assert.True(result.Succeeded, result.Error);
-            WeaponScript script = WeaponScript.Parse(File.ReadAllText(Path.Combine(pack, "scripts", "weapon_momentum_sniper.txt")));
 
             // Momentum's sniper plays its own Weapon_Scout.Single, which hides CS:S's
-            Assert.Equal("Porter_css.Weapon_Scout.Single", script.SoundOverrides["Weapon_Scout.Single"]);
             string soundscript = File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt"));
             KeyValuesNode entries = KeyValuesNode.ParseDocument(soundscript);
             Assert.NotNull(entries.Find("Weapon_RL.Single"));
-            Assert.Contains("weapons/scout/scout_fire-1.wav", SoundscriptLibrary.GetWaves(entries.Find("Porter_css.Weapon_Scout.Single")!).Single());
+            Assert.Contains("weapons/scout/scout_fire-1.wav", SoundscriptLibrary.GetWaves(Assert.Single(entries.FindAll("Weapon_Scout.Single"))).Single());
         }
         finally
         {
@@ -258,7 +255,7 @@ public class WeaponPackTests
             KeyValuesNode entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
             KeyValuesNode shot = Assert.Single(entries.FindAll("Weapon_Pistol.Single"));
             Assert.Contains("deagle", shot.Write(), StringComparison.OrdinalIgnoreCase);
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_AK47.Single"));
+            Assert.Contains("ak47", entries.Find("Weapon_SMG1.Single")!.Write(), StringComparison.OrdinalIgnoreCase);
             Assert.NotNull(entries.Find("Weapon_Scout.Single"));
 
             string manifest = File.ReadAllText(Path.Combine(pack, "particles", "particles_manifest.txt"));
@@ -281,7 +278,7 @@ public class WeaponPackTests
             shot = Assert.Single(entries.FindAll("Weapon_Pistol.Single"));
             Assert.Contains("glock", shot.Write(), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("deagle", shot.Write(), StringComparison.OrdinalIgnoreCase);
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_AK47.Single"));
+            Assert.Contains("ak47", entries.Find("Weapon_SMG1.Single")!.Write(), StringComparison.OrdinalIgnoreCase);
             Assert.Equal(2, Directory.GetFiles(Path.Combine(pack, "scripts", "porter_weapons")).Length);
         }
         finally
@@ -311,22 +308,22 @@ public class WeaponPackTests
             Assert.Contains("deagle", deagle.GetModel("view"), StringComparison.OrdinalIgnoreCase);
             Assert.Contains("glock", glock.GetModel("view"), StringComparison.OrdinalIgnoreCase);
 
-            // The shot is played from the player, where the scripts' overrides don't apply, so each mode redefines
-            // Momentum's entry in its own soundscript, which the engine loads over Momentum's in that mode only
-            Assert.Equal("Porter_csgo.Weapon_DEagle.Single", deagle.SoundOverrides["Weapon_Pistol.Single"]);
-            Assert.Equal("Porter_csgo.Weapon_Glock.Single", glock.SoundOverrides["Weapon_Pistol.Single"]);
+            // Each mode redefines Momentum's entry in its own soundscript, which the engine loads over Momentum's in
+            // that mode only
             string text = File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt"));
             KeyValuesNode entries = KeyValuesNode.ParseDocument(text);
             KeyValuesNode shot = Assert.Single(entries.FindAll("Weapon_Pistol.Single"));
             Assert.Contains("mom_pistol-fire01.wav", shot.Write());
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_DEagle.Single"));
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_Glock.Single"));
+            // The entries only their animations play go in the shared file
+            Assert.NotNull(entries.Find("Weapon_DEagle.Draw"));
+            Assert.NotNull(entries.Find("Weapon_Glock.Draw"));
             Assert.Equal(["pistol.kz16.txt", "pistol.kzt.txt"], Directory.GetFiles(Path.Combine(pack, "scripts", "porter_weapons")).Select(Path.GetFileName).Order().ToArray());
             Assert.Contains("Weapon_Pistol.Single redefined for Climb (1.6) only", Report(kz16));
 
             KeyValuesNode kztSounds = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "kzt", "game_sounds_momentum_weapons.txt")));
             Assert.Contains("deagle", Assert.Single(kztSounds.Children).Write(), StringComparison.OrdinalIgnoreCase);
             Assert.Equal("Weapon_Pistol.Single", kztSounds.Children[0].Key);
+            Assert.Equal(SoundscriptLibrary.GetWaves(kztSounds.Children[0]), deagle.SoundData.Children.Where(x => !x.IsBlock).Select(x => x.Value));
             KeyValuesNode kz16Sounds = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "kz16", "game_sounds_momentum_weapons.txt")));
             Assert.Contains("glock", Assert.Single(kz16Sounds.Children).Write(), StringComparison.OrdinalIgnoreCase);
             Assert.False(File.Exists(Path.Combine(pack, "cfg", "porter_reload.cfg")));
@@ -339,7 +336,6 @@ public class WeaponPackTests
             entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
             shot = Assert.Single(entries.FindAll("Weapon_Pistol.Single"));
             Assert.Contains("p250", shot.Write(), StringComparison.OrdinalIgnoreCase);
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_DEagle.Single"));
             Assert.Equal(3, Directory.GetFiles(Path.Combine(pack, "scripts", "porter_weapons")).Length);
             Assert.Contains("deagle", File.ReadAllText(Path.Combine(pack, "scripts", "kzt", "game_sounds_momentum_weapons.txt")), StringComparison.OrdinalIgnoreCase);
             Assert.Contains("Climb (KZT), Climb (1.6)", Report(all));
@@ -358,8 +354,8 @@ public class WeaponPackTests
             Assert.True(File.Exists(Path.Combine(pack, "scripts", "kz16", "weapon_momentum_pistol.txt")));
             Assert.Contains("still use it", Report(restored));
             entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
-            Assert.Null(entries.Find("Porter_csgo.Weapon_DEagle.Single"));
-            Assert.NotNull(entries.Find("Porter_csgo.Weapon_Glock.Single"));
+            Assert.Null(entries.Find("Weapon_DEagle.Draw"));
+            Assert.NotNull(entries.Find("Weapon_Glock.Draw"));
 
             // Restoring it for every mode removes the rest, and the pack's soundscript with them
             restored = await RestoreAsync("pistol", output);
@@ -415,7 +411,6 @@ public class WeaponPackTests
             Assert.Equal("weapon_muzzle_flash_pistol", script.GetParticle("MuzzleFlashEffect"));
             Assert.Contains("\"particles/weapons/cs_weapon_fx.pcf\"", File.ReadAllText(Path.Combine(pack, "particles", "particles_manifest.txt")));
 
-            // The pistol's shot is played from the player, where Overrides don't apply, so the entry itself is redefined
             string text = File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt"));
             KeyValuesNode entries = KeyValuesNode.ParseDocument(text);
             Assert.Single(entries.FindAll("Weapon_Pistol.Single"));
@@ -445,11 +440,10 @@ public class WeaponPackTests
             Assert.True(result.Succeeded, result.Error);
             WeaponScript script = WeaponScript.Parse(File.ReadAllText(Path.Combine(pack, "scripts", "weapon_momentum_machinegun.txt")));
             Assert.Equal(1, script.AttachToHands);
-            // Momentum loads CS:S's Weapon_AK47.Single, which hides CS:GO's
-            Assert.Equal("Porter_csgo.Weapon_AK47.Single", script.SoundOverrides["Weapon_SMG1.Single"]);
 
             KeyValuesNode entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
-            KeyValuesNode single = entries.Find("Porter_csgo.Weapon_AK47.Single")!;
+            // Momentum loads CS:S's Weapon_AK47.Single, which hides CS:GO's
+            KeyValuesNode single = entries.Find("Weapon_SMG1.Single")!;
             Assert.Equal(")weapons/ak47/ak47_01.wav", single.GetString("wave"));
             Assert.Null(single.Find("operator_stacks"));
             // CS:GO-only entries its animations play are copied under their own names
@@ -478,14 +472,14 @@ public class WeaponPackTests
             Assert.Equal("models/weapons/v_models/v_rocketlauncher_soldier.mdl", script.GetModel("view_side"));
             Assert.Equal("models/weapons/w_models/w_rocket.mdl", script.GetModel("rocket"));
             Assert.Equal(0, script.AttachToHands);
-            Assert.Equal("Weapon_RPG.Single.SoundTF2", script.SoundOverrides["Weapon_RL.Single"]);
-            Assert.Equal("BaseExplosionEffect.SoundTF2", script.SoundOverrides["Weapon_RL.Explosion"]);
-            Assert.Equal("", script.SoundOverrides["Rocket.Trail"]);
+            Assert.All(script.SoundOverrides.Values, x => Assert.Equal("", x));
+            Assert.Contains("Rocket.Trail", script.SoundOverrides.Keys);
             Assert.Equal("rockettrail", script.GetParticle("RocketTrail"));
             // Momentum's HL2 content ships a particles/explosion.pcf that hides TF2's, so the pack carries TF2's under its own name
             Assert.True(File.Exists(Path.Combine(pack, "particles", "porter_tf2_explosion.pcf")));
             Assert.Contains("\"particles/porter_tf2_explosion.pcf\"", File.ReadAllText(Path.Combine(pack, "particles", "particles_manifest.txt")));
-            Assert.False(File.Exists(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
+            KeyValuesNode entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
+            Assert.Equal([")weapons/explode2.wav", ")weapons/explode1.wav"], SoundscriptLibrary.GetWaves(Assert.Single(entries.FindAll("Weapon_RL.Explosion"))));
         }
         finally
         {
@@ -494,7 +488,7 @@ public class WeaponPackTests
     }
 
     [Fact]
-    public async Task BuildsHl2ShotgunPackWithRenamedShot()
+    public async Task BuildsHl2ShotgunPackWithItsOwnShot()
     {
         if (!CanBuild("hl2"))
             return;
@@ -507,8 +501,8 @@ public class WeaponPackTests
             // Momentum ships its own models/weapons/v_hand/v_hand_sheet, so the model is copied to keep HL2's
             Assert.Equal("models/porter/hl2/weapons/v_shotgun.mdl", script.GetModel("view"));
             Assert.True(File.Exists(Path.Combine(pack, "materials", "porter", "hl2", "models", "weapons", "v_hand", "v_hand_sheet.vmt")));
-            Assert.Equal("Porter_hl2.Weapon_Shotgun.Single", script.SoundOverrides["Weapon_Shotgun.Single"]);
-            Assert.NotNull(KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt"))).Find("Porter_hl2.Weapon_Shotgun.Single"));
+            KeyValuesNode entries = KeyValuesNode.ParseDocument(File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
+            Assert.DoesNotContain("mom_shotgun", entries.Find("Weapon_Shotgun.Single")!.Write());
         }
         finally
         {
@@ -557,7 +551,7 @@ public class WeaponPackTests
             // names the rifle flash Momentum ships for them
             Assert.Contains(StudioModelHeader.Read(Path.Combine(pack, "models", "porter", "cs16", "v_ak47.mdl")).Attachments, x => x.Name == "muzzle");
             Assert.Equal("weapon_muzzle_flash_assaultrifle", script.GetParticle("MuzzleFlashEffect"));
-            Assert.Equal("Porter_cs16.ak47.single_shot", script.SoundOverrides["Weapon_SMG1.Single"]);
+            Assert.Contains("porter/cs16/weapons/ak47-1.wav", File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
         }
         finally
         {
@@ -623,7 +617,7 @@ public class WeaponPackTests
             Assert.NotEmpty(Directory.GetFiles(Path.Combine(pack, "materials", "models", "porter", "q3", "weapons2", "railgun"), "*.vtf"));
             WeaponScript script = WeaponScript.Parse(File.ReadAllText(Path.Combine(pack, "scripts", "weapon_momentum_df_railgun.txt")));
             Assert.Equal("models/porter/q3/weapons2/railgun/v_railgun.mdl", script.GetModel("view"));
-            Assert.Equal("Porter_q3.railgun.single_shot", script.SoundOverrides["Weapon_Scout.Single"]);
+            Assert.Contains("porter/q3/weapons/railgun/", File.ReadAllText(Path.Combine(pack, "scripts", "game_sounds_momentum_weapons.txt")));
         }
         finally
         {

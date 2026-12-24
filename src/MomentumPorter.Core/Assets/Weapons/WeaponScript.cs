@@ -68,6 +68,11 @@ public sealed class WeaponScript
     /// </summary>
     public void SetSoundOverride(string soundscriptEntry, string entry) => SoundData.GetOrAddBlock("Overrides").Set(soundscriptEntry, entry);
 
+    /// <summary>
+    /// Makes the server precache a wave, as written in a soundscript. The server doesn't use the entry otherwise.
+    /// </summary>
+    public void PrecacheWave(string wave) => SoundData.Set($"porter_wave{SoundData.Children.Count}", wave);
+
     public string? GetParticle(string key) => Root.Find("ParticleData")?.GetString(key);
 
     public void SetParticle(string key, string particleSystem) => Root.GetOrAddBlock("ParticleData").Set(key, particleSystem);

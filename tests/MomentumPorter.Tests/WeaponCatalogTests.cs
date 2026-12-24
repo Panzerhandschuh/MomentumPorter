@@ -170,10 +170,10 @@ public class WeaponCatalogTests
         foreach (CatalogWeapon weapon in game.Weapons)
         {
             problems.AddRange(weapon.Models.Where(x => !content.Exists(x)).Select(x => $"{weapon.Id}: {x} missing"));
-            foreach ((string role, string entry) in weapon.Sounds)
+            foreach ((string role, string entry) in weapon.Sounds.Where(x => x.Value.Length > 0))
             {
-                ResolvedSound resolved = resolver.Resolve(entry);
-                if (resolved.Entry is null)
+                ResolvedSound resolved = resolver.Resolve(entry, role);
+                if (resolved.Problem is not null)
                     problems.Add($"{weapon.Id} {role}: {resolved.Problem}");
             }
 

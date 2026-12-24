@@ -136,27 +136,27 @@ public class WeaponScriptTests
         var game = new CatalogGame { Id = "x", Name = "X", MomentumSoundscripts = ["scripts/game_sounds_weapons_x.txt"] };
         var resolver = new WeaponSoundResolver(momentum, source, game, path => !path.Contains("missing"));
 
-        Assert.Equal(new ResolvedSound("", false), resolver.Resolve(""));
-        Assert.Equal(new ResolvedSound("Weapon_Own.Single", false), resolver.Resolve("Weapon_Own.Single"));
-        Assert.Equal(new ResolvedSound("Shared.Same", false), resolver.Resolve("Shared.Same"));
-        Assert.Equal(new ResolvedSound("Porter_x.Weapon_Pistol.Single", true), resolver.Resolve("Weapon_Pistol.Single"));
-        Assert.Equal(new ResolvedSound("Weapon_New.Single", true), resolver.Resolve("Weapon_New.Single"));
-        Assert.Null(resolver.Resolve("Weapon_Missing.Single").Entry);
-        Assert.Null(resolver.Resolve("Nowhere").Entry);
+        KeyValuesNode own = resolver.Resolve("Weapon_Own.Single", "Slot.Single").Entry!;
+        Assert.Equal("Slot.Single", own.Key);
+        Assert.Equal("weapons/own.wav", own.GetString("wave"));
+        Assert.Equal(new ResolvedSound(null), resolver.Resolve("Shared.Same", "Shared.Same"));
+        KeyValuesNode pistol = resolver.Resolve("Weapon_Pistol.Single", "Weapon_Pistol.Single").Entry!;
+        Assert.Equal("Weapon_Pistol.Single", pistol.Key);
+        Assert.Equal(")weapons/pistol.wav", pistol.GetString("wave"));
+        Assert.Null(pistol.Find("operator_stacks"));
+        Assert.Equal(["weapons/new1.wav", "weapons/new2.wav"], SoundscriptLibrary.GetWaves(resolver.Resolve("Weapon_New.Single", "Slot.Single").Entry!));
+        Assert.NotNull(resolver.Resolve("Weapon_Missing.Single", "Slot.Single").Problem);
+        Assert.NotNull(resolver.Resolve("Nowhere", "Slot.Single").Problem);
+        Assert.Empty(resolver.AddedEntries);
 
-        // The shot was already renamed for the weapon's override, so it isn't reported as hidden
+        // The weapon plays the shot through Momentum's entry, so it isn't reported as hidden
         Assert.Empty(resolver.AddByPrefix("Weapon_Pistol."));
         Assert.Equal(["Shared.Hidden"], resolver.AddByPrefix("Shared."));
         Assert.Empty(resolver.AddByPrefix("Weapon_New."));
 
-        KeyValuesNode pistol = resolver.AddedEntries.Single(x => x.Key == "Porter_x.Weapon_Pistol.Single");
-        Assert.Equal(")weapons/pistol.wav", pistol.GetString("wave"));
-        Assert.Null(pistol.Find("operator_stacks"));
         Assert.Contains(resolver.AddedEntries, x => x.Key == "Weapon_New.Reload");
-        Assert.Equal(["weapons/new1.wav", "weapons/new2.wav"], SoundscriptLibrary.GetWaves(resolver.AddedEntries.Single(x => x.Key == "Weapon_New.Single")));
 
-        string made = resolver.AddWaves("Porter_x.gun.single_shot", "single_shot", ["sound/porter/x/weapons/a.wav", "sound/porter/x/weapons/b.wav"]);
-        KeyValuesNode madeEntry = resolver.AddedEntries.Single(x => x.Key == made);
+        KeyValuesNode madeEntry = resolver.FromWaves("Slot.Single", "single_shot", ["sound/porter/x/weapons/a.wav", "sound/porter/x/weapons/b.wav"]);
         Assert.Equal("CHAN_WEAPON", madeEntry.GetString("channel"));
         Assert.Equal([")porter/x/weapons/a.wav", ")porter/x/weapons/b.wav"], SoundscriptLibrary.GetWaves(madeEntry));
     }
@@ -184,8 +184,7 @@ public class WeaponScriptTests
         static KeyValuesNode AddWave(string gameId, string role)
         {
             var resolver = new WeaponSoundResolver(new SoundscriptLibrary(), new SoundscriptLibrary(), new CatalogGame { Id = gameId }, _ => true);
-            resolver.AddWaves($"Porter_{gameId}.gun.{role}", role, ["sound/a.wav"]);
-            return resolver.AddedEntries.Single();
+            return resolver.FromWaves("Slot.Sound", role, ["sound/a.wav"]);
         }
     }
 

@@ -427,8 +427,8 @@ public sealed class ConvertModelsStep : IPortStep
 }
 
 /// <summary>
-/// Works out the sound overrides: soundscript entries of the source game where Momentum loads them, entries copied
-/// into the pack where it doesn't (or where a Momentum entry hides them), and entries made from converted waves.
+/// Redefines the soundscript entries Momentum plays for the weapon as the source game's, or as converted waves, and
+/// copies the entries the view model's animations play that Momentum doesn't load.
 /// </summary>
 public sealed class ResolveWeaponSoundsStep : IPortStep
 {
@@ -466,15 +466,18 @@ public sealed class ResolveWeaponSoundsStep : IPortStep
             if (!TryGetSlotEntry(context, state, role, out string? slotEntry))
                 continue;
 
-            ResolvedSound resolved = resolver.Resolve(entry);
-            if (resolved.Entry is null)
+            if (entry.Length == 0)
             {
-                context.Report.Warn($"{weapon.Name}'s {role} sound wasn't ported: {resolved.Problem}");
+                state.SilencedSounds.Add(slotEntry);
+                context.Log.Info($"{slotEntry} -> (silent)");
                 continue;
             }
 
-            state.SoundOverrides[slotEntry] = resolved.Entry;
-            context.Log.Info($"{slotEntry} -> {(resolved.Entry.Length == 0 ? "(silent)" : resolved.Entry)}{(resolved.Added ? " (added to the pack)" : "")}");
+            ResolvedSound resolved = resolver.Resolve(entry, slotEntry);
+            if (resolved.Problem is not null)
+                context.Report.Warn($"{weapon.Name}'s {role} sound wasn't ported: {resolved.Problem}");
+            else if (resolved.Entry is not null)
+                Redefine(context, state, resolved.Entry, entry);
         }
 
         foreach (string prefix in weapon.SoundPrefixes)
@@ -498,10 +501,8 @@ public sealed class ResolveWeaponSoundsStep : IPortStep
             if (packed.Count == 0)
                 continue;
 
-            state.SoundOverrides[slotEntry] = resolver.AddWaves($"Porter_{game.Id}.{weapon.Id}.{role}", role, packed);
+            Redefine(context, state, resolver.FromWaves(slotEntry, role, packed), string.Join(", ", waves));
         }
-
-        RedefinePlayerShot(context, state, resolver, loaded, sourceGame);
 
         state.AddedSoundEntries.AddRange(resolver.AddedEntries);
         foreach (string unused in state.SlotSounds.Keys.Where(x => !weapon.Sounds.ContainsKey(x) && !weapon.Waves.ContainsKey(x)))
@@ -511,46 +512,26 @@ public sealed class ResolveWeaponSoundsStep : IPortStep
     }
 
     /// <summary>
-    /// Bullet weapons' shots are played with the player as the source (FX_FireBullets), where a weapon's SoundData
-    /// Overrides don't apply, so the pack also redefines Momentum's shot entry (e.g. Weapon_Pistol.Single) as the
-    /// replacement sound: in its copy of Momentum's weapon soundscript for a weapon used in every mode, or in each
-    /// mode's scripts/&lt;mode&gt;/game_sounds_momentum_weapons.txt for a weapon for some modes. See
+    /// Replaces one of Momentum's entries: in the pack's copy of Momentum's weapon soundscript for a weapon used in every
+    /// mode, or in each mode's scripts/&lt;mode&gt;/game_sounds_momentum_weapons.txt for a weapon for some modes. See
     /// <see cref="MergedSoundscript"/>.
     /// </summary>
-    private static void RedefinePlayerShot(PortJobContext context, WeaponPackState state, WeaponSoundResolver resolver, SoundscriptLibrary momentumSounds, SoundscriptLibrary sourceGame)
+    private static void Redefine(PortJobContext context, WeaponPackState state, KeyValuesNode entry, string source)
     {
-        WeaponSlot slot = state.Slot!;
-        if (!slot.ShotFromPlayer
-            || !state.SlotSounds.TryGetValue("single_shot", out string? shotEntry)
-            || !state.SoundOverrides.TryGetValue(shotEntry, out string? replacement)
-            || replacement.Length == 0)
-        {
-            return;
-        }
-
-        KeyValuesNode? body = resolver.AddedEntries.FirstOrDefault(x => x.Key.Equals(replacement, StringComparison.OrdinalIgnoreCase))
-            ?? momentumSounds.Find(replacement)?.Node
-            ?? sourceGame.Find(replacement)?.Node;
-        if (body is null)
-        {
-            context.Report.Warn($"Couldn't find {replacement} to redefine {shotEntry} with; the {slot.Name} keeps Momentum's shot");
-            return;
-        }
-
-        state.RedefinedSoundEntries[shotEntry] = body.Clone(shotEntry);
-        context.Log.Info($"{shotEntry} redefined as {replacement}: Momentum plays the {slot.Name}'s shot from the player, where weapon sound overrides don't apply");
+        state.RedefinedSoundEntries[entry.Key] = entry;
+        context.Log.Info($"{entry.Key} -> {source}");
         context.Report.Change(state.GameModes.Count == 0
-            ? $"{shotEntry} redefined in the pack's soundscript"
-            : $"{shotEntry} redefined for {GameModes.Describe(state.GameModes)} only");
+            ? $"{entry.Key} redefined in the pack's soundscript"
+            : $"{entry.Key} redefined for {GameModes.Describe(state.GameModes)} only");
 
         MomentumInstall momentum = state.Momentum!;
         var sharing = WeaponSlots.All
-            .Where(x => x != slot && momentum.ReadText(x.ServerScriptPath) is { } text
-                && WeaponScript.ReadSoundEntries(text, x.ServerScriptPath).Values.Contains(shotEntry, StringComparer.OrdinalIgnoreCase))
+            .Where(x => x != state.Slot && momentum.ReadText(x.ServerScriptPath) is { } text
+                && WeaponScript.ReadSoundEntries(text, x.ServerScriptPath).Values.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
             .Select(x => x.Name)
             .ToList();
         if (sharing.Count > 0)
-            context.Report.Warn($"{shotEntry} is also the shot of Momentum's {string.Join(", ", sharing)}, which now sound like the {state.Weapon!.Name} too{(state.GameModes.Count == 0 ? "" : $" in {GameModes.Describe(state.GameModes)}")}");
+            context.Report.Warn($"{entry.Key} is also played by Momentum's {string.Join(", ", sharing)}, which now sound like the {state.Weapon!.Name} too{(state.GameModes.Count == 0 ? "" : $" in {GameModes.Describe(state.GameModes)}")}");
     }
 
     private static bool TryGetSlotEntry(PortJobContext context, WeaponPackState state, string role, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? slotEntry)
@@ -585,7 +566,7 @@ public sealed class WriteWeaponPackStep : IPortStep
     public const string SoundEntriesFolder = "scripts/porter_weapons";
 
     /// <summary>
-    /// A mode's redefinitions of Momentum's weapon sounds (a per-mode weapon's shot), which the engine loads over
+    /// A mode's redefinitions of Momentum's weapon sounds, which the engine loads over
     /// <see cref="SoundscriptPath"/> in that mode.
     /// </summary>
     public static string ModeSoundscriptPath(GameMode mode) => $"scripts/{mode.Id}/game_sounds_momentum_weapons.txt";
@@ -655,8 +636,15 @@ public sealed class WriteWeaponPackStep : IPortStep
         if (script.AttachToHands == 1 && state.ArmsModel is not null)
             script.SetModel("arms", state.ArmsModel);
 
-        foreach ((string entry, string replacement) in state.SoundOverrides)
-            script.SetSoundOverride(entry, replacement);
+        foreach (string entry in state.SilencedSounds)
+            script.SetSoundOverride(entry, "");
+
+        // The engine precaches weapon sounds before a mode's soundscript loads, and can't stop a wave that isn't precached
+        if (state.GameModes.Count > 0)
+        {
+            foreach (string wave in state.RedefinedSoundEntries.Values.SelectMany(SoundscriptLibrary.GetWaves).Distinct(StringComparer.OrdinalIgnoreCase))
+                script.PrecacheWave(wave);
+        }
 
         if (state.Options.Particles)
         {
@@ -893,14 +881,14 @@ file static class MergedSoundscript
     /// Writes Momentum's weapons soundscript with every weapon's entries from the pack's
     /// <see cref="WriteWeaponPackStep.SoundEntriesFolder"/>: an entry Momentum defines too replaces it (Source keeps
     /// the first definition of a name), and the last weapon's wins when two define the same entry. A weapon for some
-    /// modes redefines Momentum's entries (its shot) in each mode's <see cref="WriteWeaponPackStep.ModeSoundscriptPath"/>
+    /// modes redefines Momentum's entries in each mode's <see cref="WriteWeaponPackStep.ModeSoundscriptPath"/>
     /// instead, which the engine loads over Momentum's in that mode only; its new entries go in the shared file.
     /// </summary>
     public static void Write(PortJobContext context, WeaponPackState state)
     {
         IPackSink sink = state.Sink!;
         var file = MomentumPorter.Assets.Sounds.SoundscriptFile.Parse(state.Momentum!.ReadRequiredText(WriteWeaponPackStep.SoundscriptPath), WriteWeaponPackStep.SoundscriptPath);
-        var momentumEntries = file.Entries.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        SoundscriptLibrary momentumEntries = SoundscriptLibrary.LoadMomentum(state.Momentum!);
         var merged = new List<KeyValuesNode>();
         var perMode = new Dictionary<GameMode, List<KeyValuesNode>>();
         var weapons = new List<string>();

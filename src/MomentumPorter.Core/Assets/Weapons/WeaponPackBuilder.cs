@@ -58,13 +58,10 @@ public sealed class WeaponPackState(WeaponPackOptions options) : IDisposable
     /// <summary>Soundscript entries the pack defines, to be appended to its copy of game_sounds_momentum_weapons.txt.</summary>
     public List<KeyValuesNode> AddedSoundEntries { get; } = [];
 
-    /// <summary>The weapon script's SoundData/Overrides.</summary>
-    public Dictionary<string, string> SoundOverrides { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Momentum soundscript entries the weapon script's SoundData/Overrides silence.</summary>
+    public List<string> SilencedSounds { get; } = [];
 
-    /// <summary>
-    /// Momentum soundscript entries the pack redefines outright (keyed by the entry's name), for sounds that
-    /// SoundData Overrides can't reach. See <see cref="WeaponSlot.ShotFromPlayer"/>.
-    /// </summary>
+    /// <summary>Momentum soundscript entries the pack redefines, keyed by the entry's name.</summary>
     public Dictionary<string, KeyValuesNode> RedefinedSoundEntries { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

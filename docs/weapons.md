@@ -68,10 +68,9 @@ spawner and the projectile), `attach_to_hands`, `BuiltRightHanded`, `SoundData/O
   then written as `scripts/<mode>/weapon_momentum_<slot>.txt`, which the engine reads in that mode (falling back to the
   shared script, or Momentum's), so the Climb
   (1.6) pistol can be CS 1.6's USP and the Climb (KZT) one CS:GO's Desert Eagle. A weapon for every mode (the command
-  line without `--modes`) keeps the plain path and leaves the modes' own scripts in place. Bullet weapons' shots play
-  from the player, where the script's `Overrides` don't apply, so a per-mode weapon's shot is redefined in
-  `scripts/<mode>/game_sounds_momentum_weapons.txt`, which the engine loads over Momentum's soundscript in
-  that mode (see Sounds below).
+  line without `--modes`) keeps the plain path and leaves the modes' own scripts in place. A per-mode weapon's sounds
+  are redefined in `scripts/<mode>/game_sounds_momentum_weapons.txt`, which the engine loads over Momentum's soundscript
+  in that mode (see Sounds below).
 
 - **Mounted games**: every model is checked in the VPKs Momentum's `gameinfo.txt` mounts (not loose files of the game).
   The game's own view model paths are used. `attach_to_hands` is 0 (the view models have arms), except CS:GO, whose view
@@ -103,17 +102,18 @@ spawner and the projectile), `attach_to_hands`, `BuiltRightHanded`, `SoundData/O
   ground pickups with nothing marking where they're held, so its p_ (held) models are fitted instead: only what their
   `Bip01 R Hand` holds, which holds every GoldSrc weapon the same way (barrel +x, top +z, trigger just ahead of the
   wrist). `--no-world-fit` turns this off (and GoldSrc keeps the w_ model).
-- **Sounds**: Momentum only loads the soundscripts in its `game_sounds_manifest.txt`, and the first definition of a
-  name wins. Bullet weapons (pistol, machine gun, shotgun, sniper) play their shot from the player, where a weapon
-  script's `Overrides` don't apply, so for those the pack also redefines the shot's entry (e.g. `Weapon_Pistol.Single`):
-  in its copy of Momentum's soundscript for a weapon used in every mode, or in each mode's
+- **Sounds**: the pack redefines the soundscript entries Momentum plays for the weapon (named in its
+  `scripts/server_weapon/weapon_momentum_<slot>.txt`, e.g. `Weapon_Pistol.Single`) as the game's: in its copy of
+  Momentum's soundscript for a weapon used in every mode, or in each mode's
   `scripts/<mode>/game_sounds_momentum_weapons.txt` (only the redefined entries) for a weapon for some modes, which the
-  engine loads over Momentum's in that mode.
-  Overrides point at the game's entries where Momentum loads them (CS:S, TF2, HL2). Entries Momentum doesn't
-  load (CS:GO), or that a Momentum entry of the same name hides (Momentum's `Weapon_Pistol.Single`, `Weapon_Scout.Single`,
-  `Weapon_Shotgun.Single`, `Weapon_Knife.*`), are copied (wave, channel, volume, pitch, level; no operator stacks), hidden
-  ones as `Porter_<game>.<name>`. The manifest isn't overridden, so the pack ships a full copy of
-  `scripts/game_sounds_momentum_weapons.txt` with the entries appended: only one such pack works at a time, and it hides
+  engine loads over Momentum's in that mode. An entry another Momentum weapon plays too changes for both (reported). The
+  script's `Overrides` only silence sounds the weapon doesn't have. A per-mode script also lists the waves
+  (`porter_wave<n>` in `SoundData`), so the server precaches them: it can't stop a sound it hasn't precached, and a
+  looping projectile sound would keep playing after the explosion.
+  Momentum only loads the soundscripts in its `game_sounds_manifest.txt`, and the first definition of a name wins, so
+  entries the view model's animations play that Momentum doesn't load (CS:GO) are copied under their own names. Copies
+  keep the wave, channel, volume, pitch and level, but no operator stacks. The manifest isn't
+  overridden, so the pack ships a full copy of `scripts/game_sounds_momentum_weapons.txt` with the entries appended: only one such pack works at a time, and it hides
   Momentum's updates to that file until it's rebuilt. View model animation events play entries by name, so names a
   Momentum entry hides play Momentum's sound (reported). Quake 3 explosions play at 0.7 volume and, like
   in Quake 3, are skipped while five of the same are playing, so the plasma gun's impacts don't pile up. Quake 3
