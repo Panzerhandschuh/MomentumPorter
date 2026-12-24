@@ -90,7 +90,7 @@ public sealed class WeaponPackOptions
     /// </summary>
     public bool SetInDefragModes { get; set; } = true;
 
-    /// <summary>Momentum Mod's install folder (the one holding momentum/ and bin/). Null to find it through Steam.</summary>
+    /// <summary>Momentum Mod's install or its momentum folder. Null to find it through Steam.</summary>
     public string? MomentumDirectory { get; set; }
 
     /// <summary>The source game's content folder (e.g. cstrike, tf, baseq3). Null to find it through Steam.</summary>

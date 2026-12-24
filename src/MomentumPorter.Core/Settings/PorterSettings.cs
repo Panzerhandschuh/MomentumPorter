@@ -3,6 +3,7 @@ namespace MomentumPorter.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MomentumPorter.Assets.Vpk;
+using MomentumPorter.Assets.Weapons;
 using MomentumPorter.Steam;
 
 /// <summary>
@@ -165,17 +166,7 @@ public sealed class PorterSettings
     public string? ResolveMomentumContentDirectory(SteamLocator? steam = null)
     {
         if (!string.IsNullOrWhiteSpace(MomentumDirectory))
-        {
-            string dir = Path.GetFullPath(MomentumDirectory.Trim());
-            if (Directory.Exists(Path.Combine(dir, "momentum")))
-                return Path.Combine(dir, "momentum");
-
-            string name = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            if (name.Equals("maps", StringComparison.OrdinalIgnoreCase))
-                return Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-            return Directory.Exists(dir) ? dir : null;
-        }
+            return MomentumInstall.FindContentDirectory(MomentumDirectory);
 
         return (steam ?? new SteamLocator()).FindMomentum()?.ContentDirectory;
     }

@@ -64,18 +64,16 @@ public static class PlayerSoundPackJob
     }
 
     /// <summary>
-    /// Momentum's content folder from an install folder, the content folder itself, or Steam when null.
+    /// Momentum's content folder from an install folder, the content folder itself, its maps folder, or Steam when null.
     /// </summary>
     public static string? FindMomentumContent(string? path, SteamLocator? locator = null)
     {
         if (string.IsNullOrWhiteSpace(path))
             return (locator ?? new SteamLocator()).FindMomentum()?.ContentDirectory;
 
-        if (Directory.Exists(Path.Combine(path, "scripts")))
-            return path;
-
-        string content = Path.Combine(path, "momentum");
-        return Directory.Exists(content) ? content : null;
+        return MomentumInstall.FindContentDirectory(path) is { } content && Directory.Exists(Path.Combine(content, "scripts"))
+            ? content
+            : null;
     }
 
     /// <summary>The soundscript names surfaceproperties*.txt use for stepleft/stepright.</summary>

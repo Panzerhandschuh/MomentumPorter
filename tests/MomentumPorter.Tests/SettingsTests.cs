@@ -1,6 +1,8 @@
 namespace MomentumPorter.Tests;
 
+using MomentumPorter.Assets.Sounds;
 using MomentumPorter.Assets.Vpk;
+using MomentumPorter.Assets.Weapons;
 using MomentumPorter.BspConvert;
 using MomentumPorter.Options;
 using MomentumPorter.Settings;
@@ -176,10 +178,21 @@ public class SettingsTests
         string content = Path.Combine(install, "momentum");
         string maps = Path.Combine(content, "maps");
 
-        foreach (string choice in new[] { install, content, maps })
+        Directory.CreateDirectory(Path.Combine(content, "scripts"));
+        File.WriteAllText(Path.Combine(content, "gameinfo.txt"), "\"GameInfo\" {}");
+
+        foreach (string choice in new[] { install, content, maps, install + Path.DirectorySeparatorChar, content + Path.DirectorySeparatorChar })
+        {
             Assert.Equal(maps, new PorterSettings { MomentumDirectory = choice }.ResolveMomentumMapsDirectory());
+            Assert.Equal(content, PlayerSoundPackJob.FindMomentumContent(choice));
+
+            var momentum = new MomentumInstall(choice);
+            Assert.Equal(install, momentum.InstallDirectory);
+            Assert.Equal(content, momentum.GameDirectory);
+        }
 
         Assert.Null(new PorterSettings { MomentumDirectory = temp.Combine("nope") }.ResolveMomentumMapsDirectory());
+        Assert.Throws<DirectoryNotFoundException>(() => new MomentumInstall(temp.Combine("nope")));
     }
 
     [Fact]

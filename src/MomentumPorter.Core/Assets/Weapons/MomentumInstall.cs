@@ -7,12 +7,14 @@ using MomentumPorter.Steam;
 /// </summary>
 public sealed class MomentumInstall
 {
-    public MomentumInstall(string installDirectory)
+    /// <param name="directory">The install folder, or any other that <see cref="FindContentDirectory"/> takes</param>
+    public MomentumInstall(string directory)
     {
-        InstallDirectory = Path.GetFullPath(installDirectory);
-        GameDirectory = Path.Combine(InstallDirectory, "momentum");
-        if (!File.Exists(Path.Combine(GameDirectory, "gameinfo.txt")))
-            throw new DirectoryNotFoundException($"{InstallDirectory} isn't a Momentum Mod install (no momentum/gameinfo.txt)");
+        if (FindContentDirectory(directory) is not { } content || !File.Exists(Path.Combine(content, "gameinfo.txt")))
+            throw new DirectoryNotFoundException($"{directory} isn't a Momentum Mod install (no momentum/gameinfo.txt)");
+
+        GameDirectory = content;
+        InstallDirectory = Path.GetDirectoryName(content)!;
     }
 
     /// <summary>steamapps/common/Momentum Mod (Playtest)</summary>
@@ -24,6 +26,23 @@ public sealed class MomentumInstall
     public string StudioMdlPath => Path.Combine(InstallDirectory, "bin", "win64", "studiomdl.exe");
 
     public string DmxConvertPath => Path.Combine(InstallDirectory, "bin", "win64", "dmxconvert.exe");
+
+    /// <summary>
+    /// Momentum's content folder (<c>&lt;install&gt;/momentum</c>) from the install folder, the content folder or its
+    /// maps folder, or null if the folder doesn't exist.
+    /// </summary>
+    public static string? FindContentDirectory(string directory)
+    {
+        string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory.Trim()));
+        string content = Path.Combine(dir, "momentum");
+        if (Directory.Exists(content))
+            return content;
+
+        if (Path.GetFileName(dir).Equals("maps", StringComparison.OrdinalIgnoreCase))
+            return Path.GetDirectoryName(dir);
+
+        return Directory.Exists(dir) ? dir : null;
+    }
 
     /// <summary>
     /// Finds Momentum through Steam (a release install first, then the playtest).
