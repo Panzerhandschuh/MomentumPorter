@@ -116,7 +116,8 @@ spawner and the projectile), `attach_to_hands`, `BuiltRightHanded`, `SoundData/O
   `scripts/game_sounds_momentum_weapons.txt` with the entries appended: only one such pack works at a time, and it hides
   Momentum's updates to that file until it's rebuilt. View model animation events play entries by name, so names a
   Momentum entry hides play Momentum's sound (reported). Quake 3 explosions play at 0.7 volume and, like
-  in Quake 3, are skipped while five of the same are playing, so the plasma gun's impacts don't pile up.
+  in Quake 3, are skipped while five of the same are playing, so the plasma gun's impacts don't pile up. Quake 3
+  loops a projectile's flight sound itself, so its wave gets the cue point Source needs to loop it.
 - **GoldSrc** (BSPConvert's `GoldSrcModel` and material converter): v_ models keep their sequences, which get the
   activities Momentum plays from their names (idle, shoot, reload, draw, slash/stab, pullpin/throw), and their sound
   events, which play the waves copied to `sound/porter/<game>/`. Unsilenced sequences are used for the M4A1 and USP.

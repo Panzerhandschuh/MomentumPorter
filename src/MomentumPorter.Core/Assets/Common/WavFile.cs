@@ -197,14 +197,16 @@ public sealed class WavFile
     /// <summary>
     /// Writes a plain RIFF WAVE file with just the fmt and data chunks.
     /// </summary>
-    public byte[] ToBytes()
+    /// <param name="loop">Whether to add the cue point that makes Source loop the whole sound</param>
+    public byte[] ToBytes(bool loop = false)
     {
-        using var stream = new MemoryStream(44 + Data.Length + 1);
+        const int cueSize = 4 + 24;
+        using var stream = new MemoryStream(44 + Data.Length + 1 + 8 + cueSize);
         using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
         {
             int padding = Data.Length & 1;
             writer.Write("RIFF"u8);
-            writer.Write(4 + 8 + 16 + 8 + Data.Length + padding);
+            writer.Write(4 + 8 + 16 + 8 + Data.Length + padding + (loop ? 8 + cueSize : 0));
             writer.Write("WAVE"u8);
             writer.Write("fmt "u8);
             writer.Write(16);
@@ -219,6 +221,19 @@ public sealed class WavFile
             writer.Write(Data);
             if (padding != 0)
                 writer.Write((byte)0);
+
+            if (loop)
+            {
+                writer.Write("cue "u8);
+                writer.Write(cueSize);
+                writer.Write(1); // Cue points
+                writer.Write(1); // ID
+                writer.Write(0); // Position
+                writer.Write("data"u8);
+                writer.Write(0); // Chunk start
+                writer.Write(0); // Block start
+                writer.Write(0); // Sample offset, where the loop starts
+            }
         }
 
         return stream.ToArray();

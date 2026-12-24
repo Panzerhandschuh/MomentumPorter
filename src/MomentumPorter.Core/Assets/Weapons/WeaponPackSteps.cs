@@ -488,8 +488,10 @@ public sealed class ResolveWeaponSoundsStep : IPortStep
             if (!TryGetSlotEntry(context, state, role, out string? slotEntry))
                 continue;
 
+            // Quake 3 loops a projectile's sound whatever its wave says
+            bool loop = role == "trail" && state.GameInfo!.Engine == ContentEngine.Quake3;
             var packed = waves
-                .Select(x => WeaponPackFiles.CopySound(context, state, x, WeaponPackFiles.PackSoundPath(game.Id, x)))
+                .Select(x => WeaponPackFiles.CopySound(context, state, x, WeaponPackFiles.PackSoundPath(game.Id, x), loop))
                 .Where(x => x is not null)
                 .Select(x => x!)
                 .ToList();
@@ -1009,7 +1011,8 @@ internal static class WeaponPackFiles
     /// Copies a sound from the source game into the pack, re-encoding it if Source can't play it. Returns the pack
     /// path, or null if it's missing.
     /// </summary>
-    public static string? CopySound(PortJobContext context, WeaponPackState state, string source, string packPath)
+    /// <param name="loop">Whether to make the sound loop</param>
+    public static string? CopySound(PortJobContext context, WeaponPackState state, string source, string packPath, bool loop = false)
     {
         if (state.Sink!.Files.Contains(packPath, StringComparer.OrdinalIgnoreCase))
             return packPath;
@@ -1028,6 +1031,9 @@ internal static class WeaponPackFiles
                 data = wav.ToSourceCompatible().ToBytes();
                 context.Report.Change("Re-encoded sounds Source can't play");
             }
+
+            if (loop)
+                data = wav.ToSourceCompatible().ToBytes(loop: true);
         }
         else
         {

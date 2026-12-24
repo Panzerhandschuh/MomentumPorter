@@ -64,6 +64,26 @@ public class WavFileTests
     }
 
     [Fact]
+    public void WritesLoopPoint()
+    {
+        // An odd data size, so the cue chunk has to follow a padding byte
+        var wav = new WavFile(WavFile.FormatPcm, 1, 22050, 8, new byte[101]);
+        byte[] bytes = wav.ToBytes(loop: true);
+
+        Assert.Equal(bytes.Length - 8, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(4)));
+        int cue = 44 + 102;
+        Assert.Equal("cue ", Encoding.ASCII.GetString(bytes, cue, 4));
+        Assert.Equal(28, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(cue + 4)));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(cue + 8)));
+        Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(cue + 32)));
+        Assert.Equal(cue + 36, bytes.Length);
+
+        WavFile parsed = WavFile.Parse(bytes);
+        Assert.Equal(wav.Data, parsed.Data);
+        Assert.True(parsed.HasExtraChunks);
+    }
+
+    [Fact]
     public void ReadsQuake3StyleWav()
     {
         byte[] bytes = MakeWav(WavFile.FormatPcm, 1, 22050, 16, Sine16(2205, 1, 22050));

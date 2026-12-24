@@ -2,6 +2,7 @@ namespace MomentumPorter.Tests;
 
 using System.IO.Compression;
 using System.Text;
+using MomentumPorter.Assets.Common;
 using MomentumPorter.Assets.Models;
 using MomentumPorter.Assets.Vpk;
 using MomentumPorter.Assets.Particles;
@@ -648,6 +649,9 @@ public class WeaponPackTests
             WeaponScript script = WeaponScript.Parse(File.ReadAllText(Path.Combine(pack, "scripts", "weapon_momentum_df_rocketlauncher.txt")));
             Assert.Equal("porter_q3_rocket_explosion", script.GetParticle("ExplosionEffect"));
             Assert.Equal("porter_q3_rocket_trail", script.GetParticle("RocketTrail"));
+            string sounds = Path.Combine(pack, "sound", "porter", "q3", "weapons", "rocket");
+            Assert.Equal("cue ", Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(sounds, "rockfly.wav"))[^36..^32]));
+            Assert.False(WavFile.Parse(File.ReadAllBytes(Path.Combine(sounds, "rocklx1a.wav"))).HasExtraChunks);
             Assert.Equal("models/porter/q3/ammo/rocket/w_rocket.mdl", script.GetModel("rocket"));
 
             Assert.True(File.Exists(Path.Combine(pack, "particles", "porter_q3.pcf")));
