@@ -130,11 +130,6 @@
                             CommandParameter="{Binding}">
                       <materialIcons:MaterialIcon Kind="ClipboardCheckOutline" Width="16" Height="16" />
                     </Button>
-                    <Button Classes="icon" ToolTip.Tip="Queue again" IsVisible="{Binding IsFinished}"
-                            Command="{Binding #Page.((vm:MapsPageViewModel)DataContext).RequeueCommand}"
-                            CommandParameter="{Binding}">
-                      <materialIcons:MaterialIcon Kind="Restart" Width="16" Height="16" />
-                    </Button>
                     <Button Classes="icon" ToolTip.Tip="Port only this map into Momentum's maps folder" IsVisible="{Binding IsSupported}"
                             Command="{Binding #Page.((vm:MapsPageViewModel)DataContext).RunItemCommand}"
                             CommandParameter="{Binding}">

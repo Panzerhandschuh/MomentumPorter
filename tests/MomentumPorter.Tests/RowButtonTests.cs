@@ -36,6 +36,8 @@ public class RowButtonTests
         Click(window, Row(window, page.Queue[1]).GetVisualDescendants().OfType<Button>().Single(x => x.Command == page.RunItemCommand));
         await WaitUntil(() => page.Queue[1].IsFinished && !page.Runner.IsRunning);
 
+        Settle();
+        Save(window, "maps_finished");
         Assert.Equal(QueueStatus.Queued, page.Queue[0].Status);
         window.Close();
     }

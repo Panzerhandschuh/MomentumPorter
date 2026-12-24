@@ -69,7 +69,6 @@ public sealed class MapsPageViewModel : PageViewModel
         CancelCommand = ReactiveCommand.Create(Runner.Cancel, running);
         AddFilesCommand = ReactiveCommand.CreateFromTask(PickFilesAsync);
         RemoveCommand = ReactiveCommand.Create<MapQueueItemViewModel>(Remove);
-        RequeueCommand = ReactiveCommand.Create<MapQueueItemViewModel>(Requeue);
         RequeueAllCommand = ReactiveCommand.Create(RequeueAll, running.Select(x => !x));
         ClearFinishedCommand = ReactiveCommand.Create(ClearFinished);
         SavePresetCommand = ReactiveCommand.CreateFromTask(SavePresetAsync);
@@ -233,8 +232,6 @@ public sealed class MapsPageViewModel : PageViewModel
 
     public ReactiveCommand<MapQueueItemViewModel, Unit> RemoveCommand { get; }
 
-    public ReactiveCommand<MapQueueItemViewModel, Unit> RequeueCommand { get; }
-
     public ReactiveCommand<Unit, Unit> RequeueAllCommand { get; }
 
     public ReactiveCommand<Unit, Unit> ClearFinishedCommand { get; }
@@ -305,7 +302,9 @@ public sealed class MapsPageViewModel : PageViewModel
             return;
 
         SelectedItem = item;
-        Requeue(item);
+        if (item.IsFinished)
+            item.Requeue();
+
         await Runner.RunAsync(new List<MapQueueItemViewModel> { item }, Prepare);
     }
 
@@ -579,12 +578,6 @@ public sealed class MapsPageViewModel : PageViewModel
             _ => true,
         });
         ShowBspConvertOptions = quake3 || goldSrc;
-    }
-
-    public void Requeue(MapQueueItemViewModel item)
-    {
-        if (item.IsFinished)
-            item.Requeue();
     }
 
     public void RequeueAll()
