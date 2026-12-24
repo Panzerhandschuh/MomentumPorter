@@ -62,8 +62,8 @@ public sealed class JobRunnerService : ReactiveObject
     }
 
     /// <summary>
-    /// Runs every queued item in order (including ones queued while running) until none are left or
-    /// <see cref="Cancel"/> is called. Call from the UI thread; returns at once if already running.
+    /// Runs the items queued now in order, until none are left or <see cref="Cancel"/> is called. Items queued while
+    /// running wait for the next run. Call from the UI thread; returns at once if already running.
     /// </summary>
     public async Task RunAsync<T>(IList<T> queue, Func<T, PreparedJob> prepare) where T : QueueItemViewModel
     {
@@ -74,8 +74,15 @@ public sealed class JobRunnerService : ReactiveObject
         _cancellation = new CancellationTokenSource();
         try
         {
-            while (!_cancellation.IsCancellationRequested && queue.FirstOrDefault(x => x.Status == QueueStatus.Queued) is { } item)
+            foreach (T item in queue.Where(x => x.Status == QueueStatus.Queued).ToList())
             {
+                if (_cancellation.IsCancellationRequested)
+                    break;
+
+                // Removed from the queue since the run started
+                if (!queue.Contains(item))
+                    continue;
+
                 Current = item;
                 await RunItemAsync(item, prepare, _cancellation.Token);
             }

@@ -129,6 +129,46 @@ public class JobRunnerTests
     }
 
     [Fact]
+    public async Task RunsOnlyTheItemsQueuedWhenItStarted()
+    {
+        using var temp = new TempFolder();
+        var runner = new JobRunnerService(Inline);
+        var queue = new List<Item> { new("first"), new("removed"), new("last") };
+        Item first = queue[0];
+        Item removed = queue[1];
+        var added = new Item("added");
+        var order = new List<string>();
+
+        await runner.RunAsync(queue, item =>
+        {
+            order.Add(item.Title);
+            if (item == first)
+            {
+                queue.Add(added);
+                queue.Remove(removed);
+            }
+            else
+            {
+                first.Requeue();
+            }
+
+            return Job(temp);
+        });
+
+        Assert.Equal(["first", "last"], order);
+        Assert.Equal(QueueStatus.Queued, added.Status);
+        Assert.Equal(QueueStatus.Queued, first.Status);
+
+        await runner.RunAsync(queue, item =>
+        {
+            order.Add(item.Title);
+            return Job(temp);
+        });
+
+        Assert.Equal(["first", "last", "first", "added"], order);
+    }
+
+    [Fact]
     public async Task CancelStopsTheRunningJobAndLeavesTheRestQueued()
     {
         using var temp = new TempFolder();
