@@ -8,8 +8,9 @@ using MomentumPorter.Porting;
 /// The packed material fixes the submission docs' Rare Issues ask for in Lumper's Pakfile Explorer, where the answer is
 /// the same for every map: sky materials Momentum would draw as the error texture (<see cref="SkyMaterials"/>),
 /// Refract reflections Source 2013 showed 16 times dimmer (<see cref="RefractEnvmaps"/>), textures with a broken
-/// header (<see cref="TextureHeaders"/>), self-illuminated models that lost their tint (<see cref="SelfIllumTint"/>) and
-/// water that doesn't reflect the sky (<see cref="WaterReflections"/>).
+/// header (<see cref="TextureHeaders"/>), self-illuminated models that lost their tint (<see cref="SelfIllumTint"/>),
+/// water that doesn't reflect the sky (<see cref="WaterReflections"/>) and water with settings the map's own game
+/// ignored (<see cref="CsgoWaterSettings"/>).
 /// </summary>
 public sealed class FixMaterialsStep : IPortStep
 {
@@ -41,6 +42,10 @@ public sealed class FixMaterialsStep : IPortStep
         int waters = WaterReflections.Apply(portContext);
         if (waters > 0)
             context.Log.Info($"Made {waters} water material{(waters == 1 ? "" : "s")} reflect the sky, as Source 2013 always does");
+
+        int settings = CsgoWaterSettings.Apply(portContext);
+        if (settings > 0)
+            context.Log.Info($"Removed the CS:GO-only settings of {settings} water material{(settings == 1 ? "" : "s")}, which Source 2013 ignores");
 
         return Task.CompletedTask;
     }

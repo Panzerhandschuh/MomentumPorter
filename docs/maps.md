@@ -372,6 +372,9 @@ would otherwise ask for by hand, or what would otherwise go unnoticed, where the
   water, Momentum only with `$reflect2dskybox`, so shallow water can disappear (surf_summit's river). On BSP 17-20 maps
   the packed materials of the map's water volumes get the key, unless they set it themselves. Water that uses a game
   material without a packed patch can't be changed this way.
+- **CS:GO water settings** (`CsgoWaterSettings`, in `FixMaterialsStep`): `Water` materials taken from CS:GO can set
+  `$lightmapwaterfog`, `$flowmap` and `$simpleoverlay`, which Source 2013 ignores and Momentum applies, so the water
+  looks different than in CS:S (surf_starlight). On BSP 17-20 maps they're removed from packed materials.
 - **8-bit cubemaps** (`LdrEnvmaps`, in `BrightenEnvmapsStep`): Source 2013 and CS:GO multiply cubemap samples by 16 in
   HDR, including those of custom 8-bit cubemaps without a `.hdr.vtf`; Momentum doesn't, so their reflections come out
   16 times dimmer (surf_starlight's snow loses its glints). On maps with HDR lighting, every 8-bit cubemap that a

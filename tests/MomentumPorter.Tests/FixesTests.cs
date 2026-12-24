@@ -384,6 +384,35 @@ public class FixesTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void CsgoWaterSettingsAreRemoved()
+    {
+        string? fixedVmt = CsgoWaterSettings.Fix("Water { $LightmapWaterFog 1 $fogend 900 $flowmap a \"GPU<2\" { $simpleoverlay b $fogstart 0 } }");
+        KeyValuesNode material = KeyValuesNode.Parse(fixedVmt!);
+        Assert.Equal(["$fogend", "GPU<2"], material.Children.Select(x => x.Key));
+        Assert.Equal(["$fogstart"], material.Find("GPU<2")!.Children.Select(x => x.Key));
+        Assert.Null(CsgoWaterSettings.Fix(fixedVmt!));
+
+        Assert.NotNull(CsgoWaterSettings.Fix("Water_DX90 { $flowmap a }"));
+        Assert.Null(CsgoWaterSettings.Fix("Water { $fogend 900 }"));
+        Assert.Null(CsgoWaterSettings.Fix("LightmappedGeneric { $flowmap a }"));
+    }
+
+    [Fact]
+    public void SurfStarlightsWaterDrawsLikeCss()
+    {
+        if (FindCssMap("surf_starlight") is not { } path)
+            return;
+
+        var context = new PortContext(new BSP(new FileInfo(path)), "surf_starlight", null) { CompressesOutput = true };
+
+        Assert.Equal(2, CsgoWaterSettings.Apply(context));
+        string water = context.ReadPakFile("materials/starlight/water_candle.vmt")!;
+        Assert.DoesNotContain("$lightmapwaterfog", water);
+        Assert.Contains("\"$fogend\"\t\"900\"", water);
+        Assert.Equal(0, CsgoWaterSettings.Apply(context));
+    }
+
+    [Fact]
     public void SurfSummitsLeavesAndCrystalsDrawLikeCss()
     {
         if (FindCssMap("surf_summit") is not { } path)
