@@ -162,6 +162,34 @@ public class WeaponScriptTests
     }
 
     [Fact]
+    public void Quake3ExplosionsAreQuieterAndCapped()
+    {
+        KeyValuesNode explosion = AddWave("q3", "explosion");
+        Assert.Equal("CHAN_STATIC", explosion.GetString("channel"));
+        Assert.Equal("0.7", explosion.GetString("volume"));
+
+        KeyValuesNode stack = explosion.Find("operator_stacks")!.Find("start_stack")!;
+        Assert.Equal(["playing", "at_limit", "skip"], stack.Children.Select(x => x.Key));
+        Assert.Equal(explosion.Key, stack.Find("playing")!.GetString("match_entry"));
+        Assert.Equal("greater_than_or_equal", stack.Find("at_limit")!.GetString("apply"));
+        Assert.Equal("5", stack.Find("at_limit")!.GetString("input2"));
+        Assert.Equal("block_start", stack.Find("skip")!.GetString("output"));
+
+        foreach (KeyValuesNode other in new[] { AddWave("q3", "single_shot"), AddWave("hl1", "explosion") })
+        {
+            Assert.Equal("1.0", other.GetString("volume"));
+            Assert.Null(other.Find("operator_stacks"));
+        }
+
+        static KeyValuesNode AddWave(string gameId, string role)
+        {
+            var resolver = new WeaponSoundResolver(new SoundscriptLibrary(), new SoundscriptLibrary(), new CatalogGame { Id = gameId }, _ => true);
+            resolver.AddWaves($"Porter_{gameId}.gun.{role}", role, ["sound/a.wav"]);
+            return resolver.AddedEntries.Single();
+        }
+    }
+
+    [Fact]
     public void ContentPathsNormalizeSoundWaves()
     {
         Assert.Equal("sound/weapons/ak47/ak47_01.wav", ContentPath.SoundFile("`)weapons/ak47/ak47_01.wav"));

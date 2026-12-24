@@ -1,5 +1,6 @@
 namespace MomentumPorter.Assets.Weapons;
 
+using System.Globalization;
 using MomentumPorter.Assets.Vpk;
 
 /// <summary>
@@ -20,6 +21,12 @@ public sealed class WeaponSoundResolver
 {
     // Soundscript keys kept when copying an entry; operator stacks and the like are specific to the source engine branch
     private static readonly string[] CopiedKeys = ["channel", "volume", "pitch", "soundlevel", "CompatibilityAttenuation", "attenuation", "wave", "rndwave"];
+
+    // Quake 3 plays a sound ahead of the player at half the level of their own shots; Source at 70% of it
+    private const string Quake3ExplosionVolume = "0.7";
+
+    // Quake 3 skips a sound the world is already playing this many of
+    private const int Quake3MaxExplosions = 5;
 
     private readonly SoundscriptLibrary _momentum;
     private readonly SoundscriptLibrary _sourceGame;
@@ -108,6 +115,7 @@ public sealed class WeaponSoundResolver
     /// <param name="role">The weapon sound it's for (single_shot, explosion, ...), which picks the channel and level</param>
     public string AddWaves(string name, string role, IReadOnlyList<string> waves)
     {
+        bool quake3Explosion = role == "explosion" && SourceGames.Find(_game.Id)?.Engine == ContentEngine.Quake3;
         var entry = new KeyValuesNode(name);
         entry.Set("channel", role switch
         {
@@ -116,7 +124,7 @@ public sealed class WeaponSoundResolver
             "trail" => "CHAN_STREAM",
             _ => "CHAN_ITEM",
         });
-        entry.Set("volume", "1.0");
+        entry.Set("volume", quake3Explosion ? Quake3ExplosionVolume : "1.0");
         // Explosions happen away from the player, so they need distance falloff. Momentum's own use SNDLVL_GUNFIRE
         // (140 dB), which Source plays at full volume for tens of thousands of units, so every explosion sounds like
         // it went off at the player. Quake-engine games fade their sounds out linearly, to silence at ~1300 units
@@ -141,8 +149,37 @@ public sealed class WeaponSoundResolver
                 random.Children.Add(new KeyValuesNode("wave", wave));
         }
 
+        if (quake3Explosion)
+            SkipStartAtLimit(entry, Quake3MaxExplosions);
+
         _added[name] = entry;
         return name;
+    }
+
+    /// <summary>
+    /// Makes the engine skip an entry while <paramref name="limit"/> of it are playing, from any entity.
+    /// </summary>
+    private static void SkipStartAtLimit(KeyValuesNode entry, int limit)
+    {
+        entry.Set("soundentry_version", "2");
+        KeyValuesNode stack = entry.GetOrAddBlock("operator_stacks").GetOrAddBlock("start_stack");
+
+        KeyValuesNode playing = stack.GetOrAddBlock("playing");
+        playing.Set("operator", "sys_stop_entries");
+        playing.Set("match_entry", entry.Key);
+        // Only counts: the engine has 256 channels, so nothing is stopped
+        playing.Set("input_max_entries", "256");
+
+        KeyValuesNode atLimit = stack.GetOrAddBlock("at_limit");
+        atLimit.Set("operator", "math_float");
+        atLimit.Set("apply", "greater_than_or_equal");
+        atLimit.Set("input1", "@playing.output_entries_matching");
+        atLimit.Set("input2", limit.ToString(CultureInfo.InvariantCulture));
+
+        KeyValuesNode skip = stack.GetOrAddBlock("skip");
+        skip.Set("operator", "sys_output");
+        skip.Set("output", "block_start");
+        skip.Set("input_float", "@at_limit.output");
     }
 
     // An entry from Momentum's copy of the game's soundscript is the game's own (e.g. Weapon_AK47.Single from game_sounds_weapons_css.txt)
