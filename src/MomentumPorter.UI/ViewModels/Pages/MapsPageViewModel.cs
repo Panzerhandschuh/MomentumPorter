@@ -65,6 +65,7 @@ public sealed class MapsPageViewModel : PageViewModel
         Queue.CollectionChanged += (_, _) => UpdateQueueState();
 
         RunCommand = ReactiveCommand.CreateFromTask(RunAsync, this.WhenAnyValue(x => x.HasQueued, x => x.Runner.IsRunning, (queued, isRunning) => queued && !isRunning));
+        RunItemCommand = ReactiveCommand.CreateFromTask<MapQueueItemViewModel>(RunItemAsync, running.Select(x => !x));
         CancelCommand = ReactiveCommand.Create(Runner.Cancel, running);
         AddFilesCommand = ReactiveCommand.CreateFromTask(PickFilesAsync);
         RemoveCommand = ReactiveCommand.Create<MapQueueItemViewModel>(Remove);
@@ -223,6 +224,9 @@ public sealed class MapsPageViewModel : PageViewModel
 
     public ReactiveCommand<Unit, Unit> RunCommand { get; }
 
+    /// <summary>Ports one map of the queue, again if it's finished, and leaves the others as they are.</summary>
+    public ReactiveCommand<MapQueueItemViewModel, Unit> RunItemCommand { get; }
+
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
 
     public ReactiveCommand<Unit, Unit> AddFilesCommand { get; }
@@ -293,6 +297,16 @@ public sealed class MapsPageViewModel : PageViewModel
             });
 
         await Runner.RunAsync(Queue, Prepare);
+    }
+
+    public async Task RunItemAsync(MapQueueItemViewModel item)
+    {
+        if (Runner.IsRunning)
+            return;
+
+        SelectedItem = item;
+        Requeue(item);
+        await Runner.RunAsync(new List<MapQueueItemViewModel> { item }, Prepare);
     }
 
     /// <summary>

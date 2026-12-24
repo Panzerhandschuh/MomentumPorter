@@ -41,8 +41,8 @@ public sealed class WeaponsPageViewModel : PageViewModel
         _selectedGame = DefaultGameFor(_selectedMode);
 
         IObservable<bool> running = runner.WhenAnyValue(x => x.IsRunning);
-        IObservable<bool> canBuild = this.WhenAnyValue(x => x.SelectedWeapon, x => x.SelectedSlot, x => x.Runner.IsRunning, x => x.SelectedGameMissing, (weapon, slot, isRunning, missing) => weapon is not null && slot is not null && !isRunning && missing is null);
-        BuildCommand = ReactiveCommand.CreateFromTask(BuildAsync, canBuild);
+        IObservable<bool> canBuildWeapon = this.WhenAnyValue(x => x.SelectedSlot, x => x.Runner.IsRunning, x => x.SelectedGameMissing, (slot, isRunning, missing) => slot is not null && !isRunning && missing is null);
+        BuildWeaponCommand = ReactiveCommand.CreateFromTask<CatalogWeapon>(BuildAsync, canBuildWeapon);
         IObservable<bool> canBuildAll = this.WhenAnyValue(x => x.SelectedGame, x => x.SelectedMode, x => x.Runner.IsRunning, x => x.SelectedGameMissing, (game, mode, isRunning, missing) => game is not null && !isRunning && missing is null && game.LoadoutFor(mode.Slots, mode.PicksFor(game.Id)).Count > 0);
         BuildAllCommand = ReactiveCommand.CreateFromTask(BuildAllAsync, canBuildAll);
         ResetCommand = ReactiveCommand.CreateFromTask<MomentumWeaponViewModel>(ResetAsync, running.Select(x => !x));
@@ -211,7 +211,8 @@ public sealed class WeaponsPageViewModel : PageViewModel
         }
     }
 
-    public ReactiveCommand<Unit, Unit> BuildCommand { get; }
+    /// <summary>Builds one of the listed weapons into the selected Momentum weapon (the build button on each weapon).</summary>
+    public ReactiveCommand<CatalogWeapon, Unit> BuildWeaponCommand { get; }
 
     public ReactiveCommand<Unit, Unit> BuildAllCommand { get; }
 
@@ -292,12 +293,12 @@ public sealed class WeaponsPageViewModel : PageViewModel
             : Path.Combine(settings.ResolveOutputDirectory(), "custom");
     }
 
-    public async Task BuildAsync()
+    public async Task BuildAsync(CatalogWeapon weapon)
     {
-        if (SelectedWeapon is null || SelectedSlot is null || SelectedGame is null)
+        if (SelectedSlot is null || SelectedGame is null)
             return;
 
-        var build = new WeaponPackBuildViewModel(BuildTitle(SelectedGame, SelectedWeapon, SelectedSlot.Slot), SnapshotOptions(SelectedWeapon.Id, SelectedSlot.Slot.Id));
+        var build = new WeaponPackBuildViewModel(BuildTitle(SelectedGame, weapon, SelectedSlot.Slot), SnapshotOptions(weapon.Id, SelectedSlot.Slot.Id));
         Builds.Insert(0, build);
         SelectedBuild = build;
         await Runner.RunAsync(new List<WeaponPackBuildViewModel> { build }, Prepare);

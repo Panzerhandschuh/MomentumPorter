@@ -12,6 +12,7 @@ using MomentumPorter.UI.Services;
 using MomentumPorter.UI.ViewModels;
 using MomentumPorter.UI.ViewModels.Pages;
 using MomentumPorter.UI.ViewModels.Shared;
+using ReactiveUI;
 using Xunit;
 
 [Collection(BspPackCollection.Name)]
@@ -125,6 +126,31 @@ public class MapsPageTests
         Assert.True(maps.HasQueued);
         maps.ClearFinished();
         Assert.Single(maps.Queue);
+    }
+
+    [Fact]
+    public async Task RunningOneMapLeavesTheOthersQueued()
+    {
+        using var temp = new TempFolder();
+        MapsPageViewModel maps = CreateWindow(temp).Maps;
+        maps.AddFiles([WriteFakeMap(temp, "kz_a.bsp", SourceHeader), WriteFakeMap(temp, "kz_b.bsp", SourceHeader)]);
+        MapQueueItemViewModel other = maps.Queue[0];
+        MapQueueItemViewModel item = maps.Queue[1];
+        int runs = 0;
+        using IDisposable counter = maps.Runner.WhenAnyValue(x => x.Current).Where(x => x == item).Subscribe(_ => runs++);
+
+        await maps.RunItemCommand.Execute(item);
+
+        Assert.Equal(QueueStatus.Failed, item.Status);
+        Assert.Equal(QueueStatus.Queued, other.Status);
+        Assert.Same(item, maps.SelectedItem);
+
+        // A finished map runs again without queueing it first
+        await maps.RunItemCommand.Execute(item);
+
+        Assert.Equal(2, runs);
+        Assert.Equal(QueueStatus.Failed, item.Status);
+        Assert.Equal(QueueStatus.Queued, other.Status);
     }
 
     [Fact]

@@ -38,7 +38,7 @@ weapons) and one of the weapons that mode plays with, then the game and the weap
 weapons that fit are listed, best fit first). Each mode starts on the game it comes from: Surf and Bhop on CS:S, Bhop
 (HL1) on Half-Life, Climb (KZT) on CS:GO, Climb (1.6) on CS 1.6, Rocket Jump on TF2's Soldier weapons, Sticky Jump on
 the Demoman's, Ahop on Half-Life 2, Conc on Half-Life and Defrag on Quake 3. The pack is built with the defaults below into Momentum's `custom`
-folder, for that mode only. **Build all weapons** fills every weapon of the mode from the chosen game, taking a weapon
+folder, for that mode only. The play button on a weapon (shown on the selected one and on hover) builds it. **Build all weapons** fills every weapon of the mode from the chosen game, taking a weapon
 for a slot it fits second best when the mode has no slot for its best fit (Quake 3's railgun as the sniper outside
 Defrag). The list of Momentum weapons shows what the pack holds for each in that mode. The reset button on a weapon
 the pack holds (shown on hover) gives it back to Momentum in that mode (`--restore`): it removes the pack's script for it there and the sound

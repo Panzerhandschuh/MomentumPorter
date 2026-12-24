@@ -16,6 +16,19 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Margin" Value="4 1" />
     </Style>
+    <!-- Row buttons only show on the weapon under the pointer, and the build button on the selected one too; they keep their space so the text doesn't reflow -->
+    <Style Selector="ListBox.choices ListBoxItem Button.row">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.choices ListBoxItem:pointerover Button.row">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+    <Style Selector="ListBox.choices ListBoxItem:selected Button.build">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto, *, 6, 240" Margin="16 14 16 12">
@@ -31,12 +44,6 @@
     <!-- The buttons dock first so they keep their width; the description takes what's left and trims -->
     <DockPanel Grid.Row="0" Grid.ColumnSpan="5" Margin="0 0 0 12">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12 0 0 0">
-        <Button Command="{Binding BuildCommand}" Classes="accent" ToolTip.Tip="Build the pack into Momentum's custom folder">
-          <StackPanel>
-            <materialIcons:MaterialIcon Kind="Play" />
-            <TextBlock Text="Build pack" />
-          </StackPanel>
-        </Button>
         <Button Command="{Binding BuildAllCommand}" ToolTip.Tip="{Binding BuildAllTip}">
           <StackPanel>
             <materialIcons:MaterialIcon Kind="PlaylistPlay" />
@@ -73,17 +80,6 @@
           <TextBlock Text="Momentum weapon" Classes="h2" Margin="0 8 0 0" />
         </StackPanel>
         <ListBox Classes="choices" ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot}" Background="Transparent" Margin="4 0 4 4">
-          <ListBox.Styles>
-            <!-- The reset button only shows on the weapon under the pointer; it keeps its space so the text doesn't reflow -->
-            <Style Selector="ListBoxItem Button.reset">
-              <Setter Property="Opacity" Value="0" />
-              <Setter Property="IsHitTestVisible" Value="False" />
-            </Style>
-            <Style Selector="ListBoxItem:pointerover Button.reset">
-              <Setter Property="Opacity" Value="1" />
-              <Setter Property="IsHitTestVisible" Value="True" />
-            </Style>
-          </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate DataType="vm:MomentumWeaponViewModel">
               <Grid ColumnDefinitions="*, Auto">
@@ -100,7 +96,7 @@
                 <!-- Only weapons the pack holds something for can be reset -->
                 <Panel Grid.Column="1" VerticalAlignment="Center" Margin="6 0 -4 0"
                        IsVisible="{Binding InPack, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <Button Classes="icon reset"
+                  <Button Classes="icon row"
                           Command="{Binding #Page.((vm:WeaponsPageViewModel)DataContext).ResetCommand}" CommandParameter="{Binding}"
                           ToolTip.Tip="Reset to Momentum's own: remove the pack's weapon from it in this game mode (restart Momentum to see it)">
                     <materialIcons:MaterialIcon Kind="Restore" Width="16" Height="16" />
@@ -141,10 +137,17 @@
                    IsVisible="{Binding !!Weapons.Count}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="weapons:CatalogWeapon">
-                <StackPanel Spacing="1">
-                  <TextBlock Text="{Binding Name}" />
-                  <TextBlock Text="{Binding View}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <Grid ColumnDefinitions="*, Auto">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Text="{Binding View}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="icon row build" VerticalAlignment="Center" Margin="6 0 -4 0"
+                          Command="{Binding #Page.((vm:WeaponsPageViewModel)DataContext).BuildWeaponCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="Build only this weapon into the selected Momentum weapon (restart Momentum to see it)">
+                    <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16" />
+                  </Button>
+                </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
@@ -159,7 +162,7 @@
         <Panel>
           <StackPanel IsVisible="{Binding !Builds.Count}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="360">
             <materialIcons:MaterialIcon Kind="Pistol" Width="40" Height="40" Opacity="0.5" />
-            <TextBlock Text="Pick a game mode and the Momentum weapon to replace, then the game and the weapon to put in its place, and Build pack. Build all weapons fills every weapon of the mode with the game's best fits. Restart Momentum to use a pack, also after rebuilding it."
+            <TextBlock Text="Pick a game mode and the Momentum weapon to replace, then the game, and press play on the weapon to put in its place. Build all weapons fills every weapon of the mode with the game's best fits. Restart Momentum to use a pack, also after rebuilding it."
                        Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
           </StackPanel>
           <ListBox ItemsSource="{Binding Builds}" SelectedItem="{Binding SelectedBuild}" Background="Transparent"

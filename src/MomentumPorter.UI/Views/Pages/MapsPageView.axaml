@@ -135,6 +135,11 @@
                             CommandParameter="{Binding}">
                       <materialIcons:MaterialIcon Kind="Restart" Width="16" Height="16" />
                     </Button>
+                    <Button Classes="icon" ToolTip.Tip="Port only this map into Momentum's maps folder" IsVisible="{Binding IsSupported}"
+                            Command="{Binding #Page.((vm:MapsPageViewModel)DataContext).RunItemCommand}"
+                            CommandParameter="{Binding}">
+                      <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16" />
+                    </Button>
                     <Button Classes="icon" ToolTip.Tip="Remove from the queue" IsEnabled="{Binding !IsRunning}"
                             Command="{Binding #Page.((vm:MapsPageViewModel)DataContext).RemoveCommand}"
                             CommandParameter="{Binding}">

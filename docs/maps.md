@@ -43,7 +43,7 @@ go along with it.
   `[PortOption]` attributes on `MapPortOptions` and `BspConvertOptions`), and the log, report and next steps of the
   selected map. A ported map whose entities still need changing by hand in game gets a warning line in the queue
   (see [Entity review](#entity-review-and-next-steps)); the clipboard button on a Source map checks it as it is,
-  without porting. Options can be saved and loaded as JSON presets. Quake 3 and GoldSrc maps in the queue go through
+  without porting, and the play button on a map ports only that one. Options can be saved and loaded as JSON presets. Quake 3 and GoldSrc maps in the queue go through
   BSPConvert instead (its options follow the Source map options in the same list) into Momentum's game folder.
 - **Settings**: Momentum's and Kreedz Climbing's folders (found in your Steam libraries unless overridden), the
   studiomdl executable (Momentum's own unless overridden), the work folder, the output folder packs fall back to when
